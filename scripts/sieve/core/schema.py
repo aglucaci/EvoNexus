@@ -44,7 +44,15 @@ class TableSchema:
         return None
 
 
-HABITAT_LEVELS = ("settlement", "wild", "unknown")
+#: The habitat categories a canonical `sites` table may use. These must stay in
+#: step with the `habitat` vocabulary in config/metadata_mapping.yaml: a
+#: category the mapping can emit but the schema rejects turns a legitimate
+#: source into a validation failure, and one the schema allows but the mapping
+#: never emits is a pole nothing can reach. The primary contrast names two of
+#: them (`habitat_contrast` in config/viral_filters.yaml); the rest are
+#: excluded from it rather than folded into a pole.
+HABITAT_LEVELS = ("settlement", "agricultural", "greenspace", "industrial",
+                  "wild", "unknown")
 DETECTION_LEVELS = ("positive", "negative", "unassessable")
 POOL_LEVELS = ("individual", "pool", "unknown")
 

@@ -85,15 +85,21 @@ entities:
 # and is reported — never silently coerced into a modelled category.
 vocabularies:
   habitat:
-    # THREE categories, not two. Agricultural land is human-modified but is not
-    # a human settlement, and collapsing it into either pole would silently
-    # change the estimand. A source that only distinguishes residential from
-    # agricultural yields a contrast *within* human-modified land — a
-    # human-modification gradient — NOT the settlement-versus-wild contrast.
-    # Which pair the primary contrast uses is set in config/qc_gates.yaml and
-    # must be stated in the estimand before fitting.
-    settlement:   [settlement, urban, village, town, human settlement, residential, commensal, anthropogenic]
+    # FIVE categories, not two. Every one of them exists because collapsing it
+    # into a pole would silently change the estimand, and the primary contrast
+    # names its own pair (`habitat_contrast` in config/viral_filters.yaml);
+    # everything outside that pair is excluded rather than folded in.
+    #
+    # Agricultural land is human-modified but is not a human settlement. An
+    # urban park is green but is neither wild nor built. An industrial estate
+    # is built but nobody lives in it. A source that distinguishes residential
+    # from agricultural yields a contrast *within* human-modified land — a
+    # human-modification gradient — NOT settlement versus wild, and a source
+    # that offers only parks for its reference arm is not measuring wildness.
+    settlement:   [settlement, urban, village, town, human settlement, residential, commensal, anthropogenic, market]
     agricultural: [agricultural, agriculture, farm, farmland, cropland, field, paddy, plantation, orchard, pasture]
+    greenspace:   [park, parkland, urban park, green space, greenspace, garden, shrub, scrubland, verge]
+    industrial:   [industrial, industry, industrial area, industrial estate, factory, warehouse, port, depot]
     wild:         [wild, forest, cave, natural, karst, woodland, nature reserve, rainforest, scrub]
     # Anything else -> unknown (excluded from the primary habitat contrast).
   tissue:
