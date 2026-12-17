@@ -392,3 +392,99 @@ candidates:
       Retrieved and screened 2026-12-17. The ecological deposit is three
       pool-level covariate tables with one aggregate viral count; no detection
       cells at any granularity. Serves as the scan's negative control.
+
+  # -------------------------------------------------------------------------
+  # Denominator-table candidates with a habitat axis, found 2026-12-18
+  # -------------------------------------------------------------------------
+  cambodia_rodent_interfaces:
+    status: verified_suitable
+    grain: habitat_stratum
+    title: >-
+      Burden of rodent-borne viruses in rodents and zoonotic risk in humans
+      in Cambodia
+    citation: "Guillebaud J, et al. (2026) Microbiol Spectr"
+    doi: "10.1128/spectrum.01394-25"
+    pmcid: PMC12772294
+    preprint_doi: "10.1101/2025.02.09.25321973"
+    preprint_pmcid: PMC11844583
+    habitat_axis: "urban / semi-urban / rural trapping interfaces"
+    urban_arm: true
+    wild_arm: false
+    artifacts:
+      - url: "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11844583/fullTextXML"
+        name: cambodia_preprint.xml
+    note: >-
+      Retrieved and read 2026-12-18, from the preprint; the published record
+      at PMC12772294 could not be retrieved (Europe PMC returns HTTP 500 for
+      both its full text and its supplementary files, the same failure seen
+      for helsinki_brown_rats). The preprint's Table 1 gives, for each of
+      three virus genera (Arenavirus, Hantavirus, HEV-C), positives with
+      percentages against a stated rodent denominator, broken out by urban,
+      semi-urban and rural interface across two seasons: 750 rodents in all.
+      Negatives are arithmetic, so constraint 2 holds. Two limits. The grain
+      is a habitat stratum, not a library, so these rows cannot be stacked in
+      the library-level likelihood. And the assay is targeted (three genera),
+      not metatranscriptomic, so "negative" means negative for that genus and
+      says nothing about any other lineage.
+      `sieve screen` returns annotation_only on this table. That is a
+      screener limitation, not a verdict: the denominators sit in the column
+      headers as "(n=336)" rather than in a column of their own, and the
+      denominator_table layout only looks at column names. Tables 2 and 3 of
+      the same paper are human serology and are not rodent data at all.
+
+  shandong_vector_surveillance:
+    status: reachable
+    grain: habitat_stratum
+    title: >-
+      Rodent Ecology and Etiological Investigation in China: Results from
+      Vector Biology Surveillance — Shandong Province, China, 2012-2022
+    citation: "Sun Q, et al. (2024) China CDC Weekly 6(36):911-917"
+    doi: "10.46234/ccdcw2024.193"
+    licence: "CC BY-NC"
+    habitat_axis: >-
+      rural residential / urban residential / key industries / other
+      (farmland, forestland)
+    urban_arm: true
+    wild_arm: true
+    artifacts:
+      - url: "https://weekly.chinacdc.cn/fileCCDCW/journal/article/ccdcw/2024/36/PDF/CCDCW240184.pdf"
+        name: ccdcw2024_193.pdf
+        approx_bytes: 400000
+    note: >-
+      Not yet screened. The abstract, read 2026-12-18, states 4,145 rodents
+      over 593,563 trap-nights, with capture rates by habitat and positive
+      detection rates for Hantavirus 2.58%, Leptospira interrogans 1.10%,
+      Rickettsia typhi 0.94%, Anaplasma phagocytophilum 0.16% and
+      Francisella tularensis 0.19%. The habitat vocabulary is the closest
+      match in the whole registry to Sieve's own five categories, and both
+      arms are present. Two unresolved questions decide whether it is usable,
+      and both need Table 1 in front of you: whether the positive rates are
+      broken out by habitat or only pooled across the province, and whether
+      the denominator per habitat is stated. Note before spending time on it
+      that only one of the five agents is a virus, so this cannot by itself
+      support a lineage-level contrast.
+      Retrieval is awkward. The article page renders its tables in
+      JavaScript, so the saved HTML has none of them, and the PDF endpoint
+      stalls partway (94 KB of a stated 400 KB) rather than refusing. This is
+      slowness, not bot handling. Download the PDF by hand and
+      `sieve screen` it.
+
+  madagascar_thaiv:
+    status: reachable
+    grain: habitat_stratum
+    title: >-
+      Geographical distribution and relative risk of Anjozorobe virus
+      (Thailand orthohantavirus) infection in black rats in Madagascar
+    citation: "Raharinosy V, et al. (2018) Virol J 15:83"
+    doi: "10.1186/s12985-018-0992-9"
+    habitat_axis: "inside houses vs other peridomestic habitats"
+    urban_arm: true
+    wild_arm: false
+    note: >-
+      Not yet retrieved. Reported prevalences are 111/897 Rattus rattus and
+      2/125 Mus musculus, which is a denominator table with two host species
+      and so could in principle pass the overlap gate. Against it: one viral
+      lineage only, and the habitat variable is inside-house versus other
+      peridomestic habitat, which is a within-settlement contrast rather than
+      the settlement-versus-greenspace axis the model estimates. Lowest
+      priority of the three; listed so the next survey does not re-find it.

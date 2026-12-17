@@ -303,10 +303,10 @@ Two findings here stand on their own, whichever dataset is chosen:
 
 ### The urban-rat literature, surveyed
 
-Twelve candidates are registered in
+Fifteen candidates are registered in
 [`config/screening_candidates.yaml`](../config/screening_candidates.yaml) and
 `sieve scan` re-runs the assessment of all of them. The survey behind that
-registry, as of 2026-12-17:
+registry, as of 2026-12-18:
 
 | Candidate | Verdict | Why |
 |---|---|---|
@@ -314,8 +314,11 @@ registry, as of 2026-12-17:
 | Xin 2025, Guangdong | suitable, wrong question | unpooled and large, but publishes no habitat label |
 | Urban rat review 2026 | suitable, aggregate | 70 studies, 145 rows, 40 with zero positives out of a stated denominator |
 | He 2022, game animals | blocked | PMC serves a reCAPTCHA on the download endpoint; fetch Table S2 by hand |
-| Guangzhou rodents/shrews | reachable | Europe PMC's supplementary endpoint truncates the archive; not yet screened |
-| Helsinki brown rats | reachable | 288 rats with stated denominators, but urban-only and mostly bacteria |
+| Guangzhou rodents/shrews | unsuitable | all 13 tables screened; a row is a location × species group, not a library |
+| Cambodia interfaces | suitable, aggregate | 750 rodents, 3 virus genera, urban/semi-urban/rural with stated denominators |
+| Shandong surveillance | reachable | the registry's closest match to Sieve's habitat vocabulary, but one virus only |
+| Madagascar THAIV | reachable | two host species with denominators; one lineage, within-settlement contrast |
+| Helsinki brown rats | blocked | Cloudflare at the journal, 504 then 500 at Europe PMC; save the tables by hand |
 | Suburban city rodents | unsuitable | seven supplementary sheets, every one annotation |
 | Hainan Rattus | no artifact | reads at the National Microbiology Data Center, no processed table |
 | Kane 2024, Yunnan | literature only | two habitats but no host species in both — fails G5 |
@@ -328,6 +331,40 @@ rat studies with a **comparison arm** are not, because a study designed to
 describe city rats has no reason to trap outside the city. Of everything
 surveyed, exactly one dataset carries both arms and a usable matrix, and it
 reaches the primary contrast with 37 of its 68 libraries.
+
+### Why there is only one, and what a second one would have to be
+
+Counting "studies" the way a reader would, the registry holds several that
+satisfy constraint 2. Counting datasets that can enter the library-level
+likelihood, it holds one. The gap between those two numbers is the whole
+design problem, and it is worth being explicit about which side any new
+source falls on.
+
+Two tiers, then, and they do not mix:
+
+**Tier 1, library grain.** A row is a sequencing library; a cell is a
+library × lineage detection; the habitat label belongs to the library. Only
+Xiang 2026 qualifies. The one untested route to a second is **He et al. 2022**
+(*Cell* 185:1117–1129.e8), whose Table S2 is described as RPM per viral
+species per library across 239 pooled libraries with farmed, wild and market
+categories — the same shape as Xiang, at four times the size. It is `blocked`
+only by a reCAPTCHA on PMC's download endpoint, so one manual download
+decides it. Nothing else in the surveyed literature is a plausible tier-1
+candidate.
+
+**Tier 2, aggregate grain.** A row is a stratum — a study, a country, a
+habitat class — with positives over a stated denominator. Three sources
+qualify: the One Health review (145 rows, 40 with zero positives), Cambodia
+(3 genera × 3 interfaces × 2 seasons) and, pending Table 1, Shandong. These
+have real negatives but no library, so they cannot be stacked beside tier-1
+rows in one likelihood. Their honest use is a second observation model
+sharing the lineage-level parameters, or an external prior — not more data
+for the primary contrast.
+
+The temptation to report "four studies" by concatenating the tiers should be
+resisted. A habitat stratum pooling 300 rodents and a library pooling 17 are
+not exchangeable units, and a model that treats them as one has a sample size
+it cannot defend.
 
 The systematic review is the one source whose negatives are beyond dispute,
 and it is aggregate. That is not a coincidence: denominators survive

@@ -7,6 +7,36 @@ All notable changes to Sieve are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Three further candidates in `config/screening_candidates.yaml`, found by a
+  second survey on 2026-12-18 that widened the search past urban rats:
+  **Cambodia** (Guillebaud et al. 2026, *Microbiol Spectr*) — retrieved and
+  read, `verified_suitable` at habitat-stratum grain, 750 rodents over
+  urban/semi-urban/rural interfaces with stated denominators for three virus
+  genera; **Shandong** (Sun et al. 2024, *China CDC Weekly*) and
+  **Madagascar THAIV** (Raharinosy et al. 2018) — both `reachable`, neither
+  screened.
+- A "Why there is only one" section in `docs/DATA_SOURCES.md` separating
+  **tier 1** (library grain, habitat on the library — Xiang 2026 alone, with
+  He et al. 2022 the one untested route to a second) from **tier 2**
+  (aggregate grain, positives over a denominator — the One Health review,
+  Cambodia, possibly Shandong). The tiers are not exchangeable units and must
+  not be concatenated into one likelihood or one study count.
+
+### Changed
+- Xiang et al. 2026 now carries its full title, DOI, author list, volume and
+  page in the registry; it is the primary dataset and will be cited.
+- The surveyed-literature table was stale on three rows: Guangzhou is
+  `verified_unsuitable` (not `reachable`) and Helsinki is `blocked` (not
+  `reachable`), both settled on 2026-12-17.
+
+### Known limitation
+- `sieve screen` returns `annotation_only` for Cambodia's Table 1, which is a
+  genuine denominator table. The `denominator_table` layout looks for a
+  denominator *column*; Cambodia states its denominators in the column
+  headers (`Urban (n=304)`) of a habitat cross-tab. Cross-tabs of this shape
+  are not yet detected.
+
+### Added
 - **`sieve build-xin`** — a canonical-table builder for the Xin et al. 2025
   Guangdong deposit, reading the article's Supplementary Tables 2 and 4 rather
   than the GitHub repo. Table 4 is keyed by LIBRARY (76 pathogens x 1,168)
