@@ -242,6 +242,38 @@ def cmd_harmonize_available(args) -> int:
     return 0 if all(e["status"] == "ok" for e in built) else 2
 
 
+def cmd_bibliography(args) -> int:
+    """Build a Word study list from the screening registry or bare identifiers."""
+    from sieve.acquire.bibliography import BibliographyError, run_bibliography
+
+    try:
+        report = run_bibliography(
+            out=args.out,
+            registry=args.registry,
+            dois=args.doi,
+            pmcids=args.pmcid,
+            include=args.only,
+            exclude_statuses=args.exclude_status,
+            title=args.title,
+            subtitle=args.subtitle,
+            offline=args.offline,
+        )
+    except BibliographyError as exc:
+        print(f"[sieve] {exc}")
+        return 1
+
+    print(f"[sieve] wrote {report['out']}")
+    print(f"[sieve] {report['records']} records, "
+          f"{report['with_abstract']} with a retrieved abstract, "
+          f"{report['with_curated_note']} with a screening note")
+    print(f"[sieve] sample size: {report['sample_size_checked']} counted by us, "
+          f"{report['sample_size_extracted']} read from an abstract (marked CHECK)")
+    if report["with_problems"]:
+        print(f"[sieve] {report['with_problems']} records have gaps, "
+              "listed in the document")
+    return 0
+
+
 def cmd_build_xiang(args) -> int:
     """Build canonical tables from the Xiang et al. 2026 Wuhan/Shenzhen deposit."""
     from sieve.harmonize.xiang2026 import DepositError, run_build_xiang2026
@@ -492,6 +524,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--combine", action="store_true",
                    help="also write the concatenated canonical tables")
     p.set_defaults(func=cmd_harmonize_available)
+
+    p = sub.add_parser("bibliography",
+                       help="write a Word study list from the screening registry")
+    p.add_argument("--registry", default=None,
+                   help="a screening registry YAML; one entry per candidate")
+    p.add_argument("--doi", nargs="*", default=None,
+                   help="DOIs to describe instead of a registry")
+    p.add_argument("--pmcid", nargs="*", default=None,
+                   help="PMC identifiers to describe instead of a registry")
+    p.add_argument("--only", nargs="*", default=None,
+                   help="restrict a registry run to these candidate keys")
+    p.add_argument("--exclude-status", nargs="*", default=None,
+                   help="skip candidates with these statuses, e.g. literature_only")
+    p.add_argument("--out", default="results/study_list.docx",
+                   help="output .docx path")
+    p.add_argument("--title", default="Study list",
+                   help="document title")
+    p.add_argument("--subtitle", default=None,
+                   help="optional italic line under the title")
+    p.add_argument("--offline", action="store_true",
+                   help="skip all network calls; use only the registry's own fields")
+    p.set_defaults(func=cmd_bibliography)
 
     p = sub.add_parser("engines", help="report the available samplers and environment")
     p.set_defaults(func=cmd_engines)

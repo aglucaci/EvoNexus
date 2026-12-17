@@ -7,6 +7,36 @@ All notable changes to Sieve are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **He et al. 2022 (*Cell* 185:1117-1129.e8) is no longer blocked, and is
+  `verified_suitable` at library grain** — the second library-grain dataset in
+  the registry and the larger one. PMC still serves a reCAPTCHA on its
+  download endpoint, but *Cell* is Elsevier, and the Elsevier CDN serves both
+  supplementary spreadsheets once the PII is known; the PII came from
+  Crossref. The same route that retrieved `guangzhou_rodent_shrew`; nothing
+  was worked around. Table S2 is 102 viral species x 239 libraries of RPM at
+  99.10% zeros, Table S1 names all 239 libraries with pool size and
+  `Living condition`, and the two agree in both directions, so no repair is
+  needed. 1,941 animals, 18 species, five mammalian orders; Breeding 175 /
+  Zoo 33 / Wild 31, with 11 of 18 species in at least two arms.
+  Not selection on the outcome: 125 of 239 library columns and 19 of 102
+  virus rows are entirely zero, which a detections-only matrix cannot show.
+  Its floor is **stated** rather than inferred — the sheet is named
+  `Table S2 virus_RPM (RPM>=10)`. Its axis is captivity, not urbanisation,
+  so it supports an agricultural-versus-wild contrast, a *different*
+  estimand from Xiang's settlement-versus-greenspace.
+- **`sieve bibliography`** — writes a Word study list from the screening
+  registry, or from bare DOIs and PMCIDs, for collaborators who should not
+  have to read YAML. References from Crossref, abstracts from Europe PMC,
+  method sentences quoted from the abstract, and the curated screening note.
+  Numbers counted from a deposit are printed plainly; numbers pattern-matched
+  out of an abstract are printed in orange and suffixed `CHECK`. Where
+  retrieval failed the document says what is missing rather than leaving a
+  plausible gap. `--offline` uses only the registry's own fields.
+- A `sample_size` field on nine registry candidates, holding the count and
+  where it came from.
+- `python-docx` in `requirements.txt`, as an optional dependency: only
+  `sieve bibliography` needs it, and it reports its absence rather than
+  failing late.
 - Three further candidates in `config/screening_candidates.yaml`, found by a
   second survey on 2026-12-18 that widened the search past urban rats:
   **Cambodia** (Guillebaud et al. 2026, *Microbiol Spectr*) — retrieved and

@@ -313,7 +313,7 @@ registry, as of 2026-12-18:
 | Xiang 2026, Wuhan/Shenzhen | suitable after repair | the only urban dataset with a real non-residential arm and a detection matrix |
 | Xin 2025, Guangdong | suitable, wrong question | unpooled and large, but publishes no habitat label |
 | Urban rat review 2026 | suitable, aggregate | 70 studies, 145 rows, 40 with zero positives out of a stated denominator |
-| He 2022, game animals | blocked | PMC serves a reCAPTCHA on the download endpoint; fetch Table S2 by hand |
+| He 2022, game animals | suitable, library grain | 239 libraries, no repair needed; a captivity axis, not an urbanisation one |
 | Guangzhou rodents/shrews | unsuitable | all 13 tables screened; a row is a location × species group, not a library |
 | Cambodia interfaces | suitable, aggregate | 750 rodents, 3 virus genera, urban/semi-urban/rural with stated denominators |
 | Shandong surveillance | reachable | the registry's closest match to Sieve's habitat vocabulary, but one virus only |
@@ -329,28 +329,49 @@ registry, as of 2026-12-18:
 The shape of the field is the finding. Urban rat studies are plentiful; urban
 rat studies with a **comparison arm** are not, because a study designed to
 describe city rats has no reason to trap outside the city. Of everything
-surveyed, exactly one dataset carries both arms and a usable matrix, and it
-reaches the primary contrast with 37 of its 68 libraries.
+surveyed, two datasets carry both arms and a usable matrix. One of them,
+Xiang 2026, reaches the primary contrast with 37 of its 68 libraries; the
+other, He 2022, is larger and cleaner but measures a different contrast.
 
-### Why there is only one, and what a second one would have to be
+### Two grains, which do not mix
 
 Counting "studies" the way a reader would, the registry holds several that
 satisfy constraint 2. Counting datasets that can enter the library-level
-likelihood, it holds one. The gap between those two numbers is the whole
-design problem, and it is worth being explicit about which side any new
-source falls on.
+likelihood, it holds two. The gap between those numbers is the whole design
+problem, and it is worth being explicit about which side any new source falls
+on.
 
 Two tiers, then, and they do not mix:
 
 **Tier 1, library grain.** A row is a sequencing library; a cell is a
-library × lineage detection; the habitat label belongs to the library. Only
-Xiang 2026 qualifies. The one untested route to a second is **He et al. 2022**
-(*Cell* 185:1117–1129.e8), whose Table S2 is described as RPM per viral
-species per library across 239 pooled libraries with farmed, wild and market
-categories — the same shape as Xiang, at four times the size. It is `blocked`
-only by a reCAPTCHA on PMC's download endpoint, so one manual download
-decides it. Nothing else in the surveyed literature is a plausible tier-1
-candidate.
+library × lineage detection; the habitat label belongs to the library.
+Two datasets qualify, and they answer *different* questions:
+
+| | Xiang 2026 | He 2022 |
+|---|---|---|
+| libraries | 68 (37 usable) | 239 |
+| animals | 1,072 | 1,941 |
+| matrix | 68 × 35 after repair | 239 × 102, no repair needed |
+| zeros | 94.6% | 99.1% |
+| axis | settlement vs greenspace | breeding farm / zoo / wild |
+| floor | RPM < 1, inferred | RPM < 10, **stated on the sheet** |
+
+He 2022 is the larger and the cleaner of the two. Its two tables agree on all
+239 library names in both directions, so nothing has to be reconstructed, and
+its abundance floor is declared in the sheet name rather than deduced from
+the smallest surviving value. It is also not selection on the outcome, and
+unusually the evidence sits on both margins: 125 of 239 library columns and
+19 of 102 virus rows are entirely zero.
+
+What it is not is more data for the same contrast. Its exposure variable is
+captivity — breeding farm, zoo, wild — which maps onto `agricultural`,
+arguably `settlement`, and `wild`. Fitting it gives an
+agricultural-versus-wild estimand. Reporting that beside Xiang's
+settlement-versus-greenspace estimand as though they were two measurements of
+one quantity would be a straightforward error; they are two contrasts that
+happen to share a model.
+
+Nothing else in the surveyed literature is a plausible tier-1 candidate.
 
 **Tier 2, aggregate grain.** A row is a stratum — a study, a country, a
 habitat class — with positives over a stated denominator. Three sources
@@ -361,7 +382,7 @@ rows in one likelihood. Their honest use is a second observation model
 sharing the lineage-level parameters, or an external prior — not more data
 for the primary contrast.
 
-The temptation to report "four studies" by concatenating the tiers should be
+The temptation to report "five studies" by concatenating the tiers should be
 resisted. A habitat stratum pooling 300 rodents and a library pooling 17 are
 not exchangeable units, and a model that treats them as one has a sample size
 it cannot defend.
@@ -475,3 +496,49 @@ For every source: repository identifier, filenames, URLs, retrieval date in
 UTC, SHA-256 checksums, deposit version or commit SHA and license, and — for
 sources that could not be reached — the failure, so a partial run is visible
 rather than silent.
+
+## Writing the study list out for people to read
+
+The registry is YAML, which is right for a pipeline and wrong for a
+collaborator. `sieve bibliography` turns it into a Word document, one section
+per study:
+
+```bash
+sieve bibliography --registry config/screening_candidates.yaml \
+  --exclude-status literature_only \
+  --out results/urban_rat_studies.docx \
+  --title 'Urban rodent virome studies: a screened study list'
+```
+
+It also takes bare identifiers, so it works for any reading list, not just
+this project's:
+
+```bash
+sieve bibliography --doi 10.1038/s42003-026-10711-0 10.1016/j.cell.2022.02.014 --out reading.docx
+```
+
+Each section carries a formatted reference, the screening verdict and habitat
+axis from the registry, a sample size, up to three method sentences, and the
+curated note recording what screening found.
+
+Two things about it are deliberate and matter more than the formatting.
+
+**It will not invent a field.** The reference comes from Crossref and the
+abstract from Europe PMC, both at generation time. Where retrieval failed,
+the document prints what is missing — `[no journal retrieved]`, or a "Gaps in
+this entry" heading — instead of leaving a gap a reader would fill in
+charitably.
+
+**It separates numbers we counted from numbers it guessed.** A `sample_size`
+written into the registry by hand is reported plainly, because someone
+counted it from the deposit. A sample size pulled out of an abstract by
+regular expression is printed in orange and suffixed `CHECK`, because reading
+prose for numbers is unreliable: it is right often enough to be useful and
+wrong often enough that an unmarked value would eventually end up in a paper.
+The same applies to the method sentences, which are headed "Methods, as the
+abstract states them" — they are quotations, not our summary of the study.
+`--offline` skips the network entirely and uses only the registry's own
+fields.
+
+The script is [`scripts/sieve/acquire/bibliography.py`](../scripts/sieve/acquire/bibliography.py);
+Word output needs `python-docx`, and every other Sieve command runs without it.

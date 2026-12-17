@@ -49,6 +49,8 @@ candidates:
   # -------------------------------------------------------------------------
   xin2025_guangdong:
     status: verified_suitable
+    sample_size: >-
+      858 animals; 2,408 libraries, of which 1,168 are in the published matrix. Counted from Supplementary Tables 2 and 4.
     title: "Infectome of small mammals in Guangdong"
     citation: "Xin G, et al. (2025) Nat Commun 16:11299"
     doi: "10.1038/s41467-025-66462-9"
@@ -60,14 +62,27 @@ candidates:
         name: fig2_RPM_Table.csv
         approx_bytes: 500000
     note: >-
-      The current primary dataset. Both arms are human-modified land, so the
-      contrast is a human-modification gradient and not settlement vs wild.
+      Not the primary dataset, despite being by far the largest. It was the
+      primary dataset until 2026-12-17, when measuring it showed that no
+      published file carries a per-animal or per-library habitat label: the
+      design puts both arms at the SAME localities, 693 animals sit on 81
+      distinct coordinate pairs with up to 48 on one, and only Table 1's
+      aggregate counts separate the arms. Habitat is therefore unrecoverable
+      by spatial join. All 185,416 of its cells harmonize cleanly and all of
+      them drop at the `known_habitat` step. The labels certainly exist
+      upstream, since the authors analysed habitat as a variable; one email
+      to the corresponding author would unlock 1,168 unpooled libraries.
+      Note also that both arms are human-modified land, so even with the
+      labels the contrast would be a human-modification gradient, not
+      settlement vs wild.
 
   # -------------------------------------------------------------------------
   # Best remaining candidates
   # -------------------------------------------------------------------------
   wuhan_shenzhen_megacities:
     status: suitable_after_repair
+    sample_size: >-
+      1,072 animals in 68 pooled libraries, median pool 17. Counted from the deposit.
     title: >-
       Metatranscriptomics reveals urbanization-driven divergence in rodent
       viromes and zoonotic risks in Chinese megacities
@@ -195,24 +210,56 @@ candidates:
          WH-Rni-41, WH-Rt-08, WH-Rt-09, WH-Rt-40, WH-Rt-43, Wh-Rni-37]
 
   he2022_game_animals:
-    status: blocked
-    title: "Virome characterization of game animals in China"
-    citation: "He W-T, et al. (2022) Cell 185:1117-1129.e8"
+    status: verified_suitable
+    sample_size: >-
+      1,941 animals in 239 pooled libraries; 18 species in five mammalian orders. Counted from Table S1, whose Order column holds six values, one of which (Laurasiatheria) is a superorder rather than an order; the paper's "five" is correct.
+    grain: library
+    title: >-
+      Virome characterization of game animals in China reveals a spectrum of
+      emerging pathogens
+    citation: "He W-T, et al. (2022) Cell 185(7):1117-1129.e8"
     doi: "10.1016/j.cell.2022.02.014"
     pmcid: PMC9942426
-    habitat_axis: "farmed vs wild"
+    pii: S0092867422001945
+    habitat_axis: "breeding farm / zoo / wild"
     urban_arm: false
     wild_arm: true
     artifacts:
-      - url: "https://pmc.ncbi.nlm.nih.gov/articles/instance/9942426/bin/NIHMS1870015-supplement-Table_S2.xlsx"
-        name: TableS2.xlsx
-        approx_bytes: 79000
+      - url: "https://ars.els-cdn.com/content/image/1-s2.0-S0092867422001945-mmc1.xlsx"
+        name: TableS1_libraries.xlsx
+        approx_bytes: 27923
+      - url: "https://ars.els-cdn.com/content/image/1-s2.0-S0092867422001945-mmc2.xlsx"
+        name: TableS2_virus_RPM.xlsx
+        approx_bytes: 79104
     note: >-
-      239 pooled libraries. Table S2 is described as RPM per viral species per
-      library, which would make it the pooled counterpart to Xin et al.'s
-      unpooled design. PMC serves a reCAPTCHA challenge on the download
-      endpoint and Europe PMC reports the record as not open access, so it was
-      not retrieved. Download it by hand and run `sieve screen` on it.
+      Retrieved and screened 2026-12-18. No longer blocked: PMC's download
+      endpoint still serves a reCAPTCHA, but Cell is an Elsevier title, and
+      the Elsevier CDN serves both supplementary spreadsheets without any
+      challenge once the PII is known. The PII came from Crossref. This is
+      the same route that retrieved guangzhou_rodent_shrew; nothing was
+      worked around. Only mmc1 and mmc2 exist as .xlsx; mmc3 and up are 404.
+      The second library-grain dataset in the registry, and the larger one.
+      Table S2 is 102 viral species x 239 libraries of RPM, 99.10% zeros.
+      Table S1 gives all 239 libraries with species, order, province, sample
+      type, collection date, pool size and `Living condition`. The two tables
+      agree on all 239 library names in both directions, so unlike
+      wuhan_shenzhen_megacities this one needs no repair.
+      It is not selection on the outcome, and the evidence is on both
+      margins: 125 of 239 library columns are entirely zero and 19 of 102
+      virus rows are entirely zero. A matrix assembled from detections alone
+      could show neither.
+      1,941 animals, 18 species, five orders. Living condition is Breeding 175,
+      Zoo 33, Wild 31, and 11 of the 18 species appear in at least two arms,
+      so G5 passes with room to spare.
+      Two things to carry into any analysis. The sheet is named
+      "Table S2 virus_RPM (RPM>=10)", so the floor is stated rather than
+      inferred: a zero means below 10 RPM, not absent. And the axis is
+      captivity, not urbanisation. Breeding farms map to `agricultural`,
+      wild to `wild`; zoos are arguably `settlement` but are a built
+      enclosure rather than a habitat and may be better left `unknown`.
+      This dataset therefore supports an agricultural-versus-wild contrast,
+      which is a DIFFERENT estimand from Xiang's settlement-versus-greenspace
+      and must not be pooled with it as though it were more of the same.
 
   hainan_rattus:
     status: no_artifact
@@ -227,6 +274,8 @@ candidates:
 
   guangzhou_rodent_shrew:
     status: verified_unsuitable
+    sample_size: >-
+      17 location x species groups in Table S2. Counted from mmc3.
     title: "Rodent- and shrew-borne viral diversity in Guangzhou"
     citation: "Virologica Sinica (2026) 10.1016/j.virs.2025.12.009"
     doi: "10.1016/j.virs.2025.12.009"
@@ -290,6 +339,8 @@ candidates:
   # -------------------------------------------------------------------------
   urban_rat_review_2026:
     status: verified_suitable
+    sample_size: >-
+      70 studies, tabulated as 145 country-study-virus rows; 40 of those report zero positives out of a stated denominator. Counted from the six in-body tables.
     title: "Viral pathogens in urban rats: a One Health systematic review"
     citation: "One Health (2026) 101468"
     doi: "10.1016/j.onehlt.2026.101468"
@@ -322,6 +373,8 @@ candidates:
 
   helsinki_brown_rats:
     status: blocked
+    sample_size: >-
+      288 rats against a multi-pathogen panel. From the abstract; not retrieved.
     title: "Zoonotic pathogens and parasites in urban brown rats, Helsinki 2018-2023"
     citation: "Eurosurveillance (2024) 29(40):2400031"
     doi: "10.2807/1560-7917.es.2024.29.40.2400031"
@@ -398,6 +451,8 @@ candidates:
   # -------------------------------------------------------------------------
   cambodia_rodent_interfaces:
     status: verified_suitable
+    sample_size: >-
+      750 rodents across urban, semi-urban and rural interfaces over two seasons. Read from Table 1 of the preprint.
     grain: habitat_stratum
     title: >-
       Burden of rodent-borne viruses in rodents and zoonotic risk in humans
@@ -434,6 +489,8 @@ candidates:
 
   shandong_vector_surveillance:
     status: reachable
+    sample_size: >-
+      4,145 rodents from 593,563 trap-nights, 2012-2022; pathogen testing covers the 2020-2022 captures only. From the abstract; not verified against Table 1.
     grain: habitat_stratum
     title: >-
       Rodent Ecology and Etiological Investigation in China: Results from
@@ -471,6 +528,8 @@ candidates:
 
   madagascar_thaiv:
     status: reachable
+    sample_size: >-
+      1,022 rodents: 897 Rattus rattus and 125 Mus musculus. From the abstract; not retrieved.
     grain: habitat_stratum
     title: >-
       Geographical distribution and relative risk of Anjozorobe virus

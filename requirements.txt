@@ -26,3 +26,7 @@ netCDF4>=1.6
 
 # sequence handling
 biopython>=1.83
+
+# Word output for `sieve bibliography`. Optional: every other command runs
+# without it, and the study-list builder says so rather than failing late.
+python-docx>=1.1
