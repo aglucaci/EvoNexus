@@ -250,11 +250,17 @@ candidates:
       habitat_arms:
       - agricultural
       - wild
-      host_overlap_species: 11
+      host_overlap_species: 7
       depth_source: sra_runinfo
       lineages: 102
       evidence: Measured from Tables S1 and S2; depth joined from PRJNA793740
         and PRJNA795267.
+      host_overlap_note: >-
+        Seven species appear in BOTH the agricultural and wild arms, giving
+        99 libraries before the gate. An earlier entry said 11, which was the
+        number of species in at least two of Breeding/Zoo/Wild — a different
+        question, since four of those species pair only through zoos and
+        zoos are `unknown`. Recounted from Table S1 on 2026-12-18.
     sample_size: >-
       1,941 animals in 239 pooled libraries; 18 species in five mammalian orders. Counted from Table S1, whose Order column holds six values, one of which (Laurasiatheria) is a superorder rather than an order; the paper's "five" is correct.
     grain: library
@@ -716,7 +722,7 @@ candidates:
       and so could in principle pass the overlap gate. Against it: one viral
       lineage only, and the habitat variable is inside-house versus other
       peridomestic habitat, which is a within-settlement contrast rather than
-      the settlement-versus-greenspace axis the model estimates. Lowest
+      the settlement-versus-wild axis the project declares. Lowest
       priority of the three; listed so the next survey does not re-find it.
 
   # -------------------------------------------------------------------------

@@ -371,6 +371,32 @@ settlement-versus-greenspace estimand as though they were two measurements of
 one quantity would be a straightforward error; they are two contrasts that
 happen to share a model.
 
+**Neither of them reaches the project's declared estimand, and one of them
+nearly does.** `config/viral_filters.yaml` ships `exposed: settlement`,
+`reference: wild`. Xiang has no wild arm at all, which is why that file
+already records settlement/greenspace as the pair to set for a Xiang run.
+He 2022 has a wild arm — 31 libraries of it — but no settlement arm *unless*
+zoos are read as settlement. Doing so makes the declared contrast reachable
+at 64 libraries, 47 after the overlap gate: the only such route in the whole
+registry.
+
+It is still the wrong call, and the builder defaults to `unknown` for that
+reason. A zoo enclosure stands inside a city, but what it exposes an animal
+to is keepers, imported feed and other captive species, not the city. An
+estimate of urban exposure resting entirely on reading a zoo as a city is the
+first thing a reviewer would pull at, and they would be right to. The option
+exists (`--zoo-habitat settlement`) and is documented as possible rather than
+advisable; if it is ever used, it belongs in a sensitivity analysis with the
+assumption stated in the text, never in the headline number.
+
+The measured agricultural-versus-wild ledger, which is what this deposit
+actually supports: 24,378 cells harmonized → 23,422 eligible lineages →
+20,188 known habitat → 10,094 entering the likelihood → **4,851 after the
+overlap gate**, from 99 libraries, 49 lineage units and 105 positives. Seven
+host species appear in both arms. (An earlier note here said eleven; that was
+the count of species in at least two of breeding/zoo/wild, four of which pair
+only through zoos.)
+
 Nothing else in the surveyed literature is a plausible tier-1 candidate.
 
 **Tier 2, aggregate grain.** A row is a stratum — a study, a country, a

@@ -288,6 +288,37 @@ def cmd_harmonize_available(args) -> int:
     return 0 if all(e["status"] == "ok" for e in built) else 2
 
 
+def cmd_assess(args) -> int:
+    """Assess every registered candidate against the project's requirements."""
+    from sieve.acquire.suitability import SuitabilityError, run_assess
+
+    try:
+        report = run_assess(args.registry, out=args.out)
+    except SuitabilityError as exc:
+        print(f"[sieve] {exc}")
+        return 1
+
+    print(report["markdown"] if args.print_report else "")
+    tiers = report["tiers"]
+    for tier in ("tier1_primary", "tier1_pending_label", "tier2_aggregate",
+                 "blocked", "undetermined", "unusable"):
+        if tiers.get(tier):
+            print(f"[sieve] {tier}: {tiers[tier]}")
+
+    geo = report["geography"]
+    if geo["located"]:
+        print(f"[sieve] geography: {geo['china']} China, "
+              f"{geo['non_china']} elsewhere "
+              f"({geo['china_share']:.0%} China)")
+    if report["out"]:
+        print(f"[sieve] wrote {report['out']}")
+
+    # A candidate the registry cannot place is a gap in the registry, not a
+    # failure of the scan: exit 2 so a pipeline notices without treating it
+    # as an error.
+    return 2 if tiers.get("undetermined") else 0
+
+
 def cmd_bibliography(args) -> int:
     """Build a Word study list from the screening registry or bare identifiers."""
     from sieve.acquire.bibliography import BibliographyError, run_bibliography
@@ -586,6 +617,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--combine", action="store_true",
                    help="also write the concatenated canonical tables")
     p.set_defaults(func=cmd_harmonize_available)
+
+    p = sub.add_parser("assess",
+                       help="score every registered candidate against the "
+                            "project's requirements")
+    p.add_argument("--registry", default="config/screening_candidates.yaml",
+                   help="a screening registry YAML")
+    p.add_argument("--out", default=None,
+                   help="write the markdown report here")
+    p.add_argument("--print-report", action="store_true",
+                   help="print the full report as well as the summary")
+    p.set_defaults(func=cmd_assess)
 
     p = sub.add_parser("bibliography",
                        help="write a Word study list from the screening registry")
