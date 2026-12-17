@@ -803,3 +803,53 @@ candidates:
       rather than a library x lineage matrix. Not open access, so nothing
       was retrieved. Listed to record that the European urban rat literature
       was searched and what it holds, not as a candidate to chase.
+
+  kenya_kibera_taita:
+    status: verified_unsuitable
+    grain: habitat_stratum
+    sample_size: >-
+      228 rodents and shrews: 195 from Kibera (urban) and 33 from Taita Hills
+      (rural). Counted from Table 1.
+    assessment:
+      country: Kenya
+      region: Africa
+      unit: habitat_stratum
+      response: denominator
+      habitat_arms:
+        - settlement
+        - agricultural
+      host_overlap_species: 0
+      depth_source: not_applicable
+      lineages: 2
+      evidence: >-
+        Table 1 retrieved from PMC and read row by row, 2026-12-18.
+    title: >-
+      Rat hepatitis E virus and novel paramyxoviruses in synanthropic rodents
+      and shrews in Kenya
+    citation: "Nyaga-Mwangi et al. (2026) One Health 101625"
+    doi: "10.1016/j.onehlt.2026.101625"
+    pmcid: PMC13717035
+    preprint_doi: "10.64898/2026.04.21.719784"
+    habitat_axis: "Kibera informal settlement (urban) vs Taita Hills (rural)"
+    urban_arm: true
+    wild_arm: false
+    rejected_because: >-
+      The design is right and the response is right. Two sites, one urban and
+      one rural, 228 animals screened by PCR against six viral families, and
+      Table 1 gives positives over an explicit denominator per species per
+      virus — 0/42, 3/5, 1/148. Negatives are real by construction.
+      It fails on the overlap gate, completely. NO species occurs at both
+      sites. Kibera yields Rattus rattus (42), Mus musculus (148) and
+      Rattus norvegicus (5); Taita Hills yields Mastomys natalensis,
+      Praomys delectorum, Mus minutoides, Acomys ignitus, Cricetomys and
+      two Crocidura. The urban and rural rodent communities are disjoint, so
+      habitat is perfectly confounded with species and no paired contrast
+      exists at any grain. This is the same failure as kane2024_yunnan, and
+      it is worth recording twice because it is the characteristic way a
+      well-designed two-site study becomes unusable here.
+      Two further limits, either of which would be disqualifying on its own:
+      only two lineages are reported (paramyxovirus and HEV), below the five
+      a lineage-level model needs, and metatranscriptomic sequencing was run
+      only on the HEV-positive samples, so there is no matrix.
+      One inconsistency, left as published: Rodentia sp. is listed as 2
+      animals but carries denominators of 0/3.
