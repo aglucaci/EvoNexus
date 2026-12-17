@@ -206,15 +206,45 @@ candidates:
       no handler for. No processed detection table located.
 
   guangzhou_rodent_shrew:
-    status: reachable
+    status: verified_unsuitable
     title: "Rodent- and shrew-borne viral diversity in Guangzhou"
+    citation: "Virologica Sinica (2026) 10.1016/j.virs.2025.12.009"
+    doi: "10.1016/j.virs.2025.12.009"
     pmcid: PMC13007306
+    pii: S1995820X25001762
     urban_arm: true
     wild_arm: false
-    note: >-
-      Same province and overlapping host set as Xin et al., so it is a possible
-      replication cohort rather than a comparison arm. Supplementary tables not
-      yet enumerated.
+    artifacts:
+      # Europe PMC's bulk supplementaryFiles endpoint truncates this record and
+      # its per-file form returns HTTP 500; PMC itself serves a viewer page.
+      # Elsevier's CDN serves each file directly and the sizes match the ones
+      # declared in the JATS XML exactly, so that is the route used here.
+      - url: "https://ars.els-cdn.com/content/image/1-s2.0-S1995820X25001762-mmc3.xlsx"
+        name: TableS2_read_counts.xlsx
+        approx_bytes: 12331
+      - url: "https://ars.els-cdn.com/content/image/1-s2.0-S1995820X25001762-mmc2.xlsx"
+        name: TableS1_locations_species.xlsx
+        approx_bytes: 10846
+    rejected_because: >-
+      Retrieved and screened 2026-12-17. All 13 supplementary tables fetched;
+      11 are amino-acid identity matrices, accession lists or primer tables.
+
+      Table S2 is the only one with cells: 17 rows x 12 viral FAMILIES of
+      mapped read counts, 66.7% explicit zeros, with a Total reads column for
+      depth. It also carries an urbanisation axis — "Main urban" against the
+      Zengcheng, Panyu and other districts — which is more than most
+      candidates offer.
+
+      It is still unusable for the primary estimand, for a reason that is
+      about grain rather than missing zeros: a row is a location x species
+      GROUP, not a library. There are 17 of them, the columns are families
+      rather than lineages, and the pooling is undocumented, so there is no
+      unit at which the model's library x lineage cell exists. The screener
+      additionally returns `undetermined` on it, because at 66.7% zeros it has
+      no all-zero row or column; that is the outcome-selection heuristic
+      firing on a table too small and too coarse for the signature to mean
+      anything, which is the right moment for a human to look. Looked at
+      2026-12-17: the groups are the full sampled set, not a selected one.
 
   suburban_city_rodents:
     status: verified_unsuitable
@@ -271,7 +301,7 @@ candidates:
       one likelihood; the units are not the same.
 
   helsinki_brown_rats:
-    status: reachable
+    status: blocked
     title: "Zoonotic pathogens and parasites in urban brown rats, Helsinki 2018-2023"
     citation: "Eurosurveillance (2024) 29(40):2400031"
     doi: "10.2807/1560-7917.es.2024.29.40.2400031"
@@ -284,6 +314,13 @@ candidates:
       mostly bacteria and parasites rather than viral lineages, which is the
       same shape as Firth et al. 2014. Worth screening for the denominators
       alone; not a comparison arm.
+
+      Not retrieved 2026-12-17. eurosurveillance.org answers with a Cloudflare
+      interstitial (HTTP 403, "Just a moment..."), Europe PMC's full text
+      returns 504 then 500, and PMC serves its viewer page rather than the
+      record. The journal is fully open access, so this is bot handling and
+      not a licence question: open the article in a browser and save the
+      tables, then `sieve screen` them. Challenges are never worked around.
 
   # -------------------------------------------------------------------------
   # Assessed and rejected — kept so the reasoning is not repeated
