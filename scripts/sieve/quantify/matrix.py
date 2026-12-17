@@ -238,9 +238,35 @@ def build_analysis_frame(
 
     note("final", len(frame), "Cells entering the likelihood")
 
+    # --- both poles must be populated ------------------------------------
+    # A contrast needs data on both sides of it. A frame can survive every
+    # filter above, be large, and still carry libraries from one pole only:
+    # He et al. 2022 under the shipped settlement/wild contrast gives 496
+    # cells from 31 libraries, all of them `wild`. Nothing downstream
+    # notices — the model fits, U is constant, and the habitat coefficient
+    # is identified by nothing at all. Checked on the coded U rather than on
+    # habitat names so it holds when `require_known_habitat` is False and
+    # the reference pole is a mixture of levels.
+    exposed_libraries = int(frame.loc[frame["U"] == 1.0, "library_id"].nunique())
+    reference_libraries = int(frame.loc[frame["U"] == 0.0, "library_id"].nunique())
+    empty_poles = [
+        name for name, count in (
+            (f"exposed ({exposed})", exposed_libraries),
+            (f"reference ({reference})", reference_libraries),
+        )
+        if count == 0
+    ]
+    if empty_poles:
+        note("single_arm", len(frame),
+             "NOT ESTIMABLE: no libraries at " + " or ".join(empty_poles))
+
     summary = {
         "n_cells": len(frame),
         "n_libraries": int(frame["library_id"].nunique()),
+        "n_libraries_exposed": exposed_libraries,
+        "n_libraries_reference": reference_libraries,
+        "contrast": {"exposed": exposed, "reference": reference},
+        "empty_poles": empty_poles,
         "n_virus_units": int(frame["virus_unit"].nunique()),
         "n_families": int(frame["virus_family"].nunique()),
         "n_host_species": int(frame["host_species"].nunique()),
@@ -259,7 +285,11 @@ def build_analysis_frame(
         "ledger": ledger,
         "summary": summary,
         "ecology_available": ecology_available,
-        "status": "ok",
+        # `single_arm` is not an error: the frame is real and worth writing
+        # out, and the dataset may still carry a reachable contrast under a
+        # different pair. It must not be called `ok`, because `ok` is what
+        # the CLI and the report read as "this estimate stands".
+        "status": "single_arm" if empty_poles else "ok",
     }
 
 

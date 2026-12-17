@@ -6,6 +6,30 @@ All notable changes to Sieve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **`build_analysis_frame` no longer reports a one-armed contrast as `ok`.**
+  A frame could survive every filter, be large, and carry libraries from one
+  pole only: `U` is then constant, the habitat coefficient is identified by
+  nothing, and the posterior returns the prior. Nothing downstream noticed,
+  because nothing downstream looked. The frame now gets `status: "single_arm"`,
+  a `single_arm` row in the ledger naming the empty pole, and
+  `n_libraries_exposed` / `n_libraries_reference` / `empty_poles` in the
+  summary. The check is on the coded `U`, not on habitat names, so it holds
+  when `require_known_habitat` is False and the reference pole is a mixture.
+  `single_arm` is deliberately not an error — the frame is real and the
+  dataset may carry a reachable contrast under a different pair — but it is
+  not `ok`, which is what the CLI and the report read as "this estimate
+  stands".
+- This was not hypothetical, and it was worse than reported. Under the
+  **shipped default** contrast (`settlement` vs `wild`), *both* tier-1
+  datasets produce a one-armed frame and both previously returned `ok`:
+  Xiang gives 540 cells from 30 settlement libraries and no wild arm; He
+  gives 496 cells from 31 wild libraries and no settlement arm. The correct
+  figures appear only once the pair is retargeted — Xiang 703 cells
+  (settlement vs greenspace), He 10,094 (agricultural vs wild).
+  `config/viral_filters.yaml` has warned about this in prose since the
+  Xiang build; the comment knew and the code did not.
+
 ### Added
 - **`sieve assess`** — scores every registered candidate against seven
   explicit criteria (retrieved, three-state response, library grain, two

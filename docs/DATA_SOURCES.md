@@ -745,3 +745,49 @@ arms, and nothing in the model requires *Rattus*.
 
 The script is
 [`scripts/sieve/acquire/suitability.py`](../scripts/sieve/acquire/suitability.py).
+
+## A contrast needs both of its poles
+
+`build_analysis_frame` returns `status: "single_arm"` when the frame it built
+has libraries at only one pole of the configured contrast, and names the
+empty pole in the ledger:
+
+```
+final        496  Cells entering the likelihood
+single_arm   496  NOT ESTIMABLE: no libraries at exposed (settlement)
+```
+
+The failure this prevents is quiet rather than loud. A one-armed frame is not
+empty and not malformed; it passes every filter, and a model fitted to it
+converges. `U` is simply constant, so the habitat coefficient is identified
+by nothing and its posterior is its prior. Before the guard, such a frame was
+returned as `ok`.
+
+It is worth being blunt about how close this came to mattering. Under the
+**shipped default** pair in `config/viral_filters.yaml` — `exposed:
+settlement`, `reference: wild` — *both* tier-1 datasets are one-armed:
+
+| | cells | exposed libraries | reference libraries | old status | new status |
+|---|---|---|---|---|---|
+| Xiang 2026 | 540 | 30 (settlement) | 0 (wild) | ok | single_arm |
+| He 2022 | 496 | 0 (settlement) | 31 (wild) | ok | single_arm |
+
+Neither number is the one this project reports. Xiang's 703 cells require the
+pair to be retargeted to settlement/greenspace, and He's 10,094 to
+agricultural/wild. `viral_filters.yaml` has said so in prose since the Xiang
+build — the comment knew, and the code did not. A guard in a comment is a
+note to whoever reads it.
+
+`single_arm` is not an error. The frame is real, it is worth writing out, and
+the dataset may well carry a reachable contrast under a different pair — that
+is exactly what `habitat_contrast` is for. What it must not be called is
+`ok`, because `ok` is what the CLI's exit code and the report both read as
+"this estimate stands".
+
+One behaviour is worth knowing because it is easy to meet by accident. With
+`require_known_habitat=False`, `U` is coded as `habitat == exposed`, so every
+level that is not the exposed one falls into the reference pole — including
+levels that are not the declared reference. The guard is satisfied and the
+status is `ok`, which is right for what was asked, but the reference pole is
+then "not settlement" rather than "wild". That is a modelling decision and it
+belongs to the caller; the test suite pins it so it cannot drift silently.
