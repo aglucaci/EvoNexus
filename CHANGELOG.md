@@ -40,6 +40,12 @@ All notable changes to Sieve are recorded here. The format follows
   tracked revision remains in history.
 
 ### Added
+- Screened the Wuhan/Shenzhen megacities rodent dataset (Comms Biol 2026).
+  Best design found so far — a genuine non-urban arm, two host species in both
+  arms, per-library depth and pool size — but its detections are positives
+  only: 129 rows over a 68 x 35 grid, 5.4% of cells. Recorded as
+  `unsuitable_as_retrieved`, because `OTUtable.xlsx` in its RAR5 archive could
+  change the verdict and no installed tool can decode it.
 - **Constraint-2 screener** (`sieve screen`, `sieve scan`). Answers one
   question mechanically: does a candidate table distinguish a tested-and-absent
   cell from a never-tested one? Reports layout, explicit-zero fraction and
@@ -69,6 +75,15 @@ All notable changes to Sieve are recorded here. The format follows
   before it could reach the likelihood.
 
 ### Fixed
+- The scan stored bot-challenge pages as if they were data. PMC serves a
+  reCAPTCHA page under the requested data filename; it was saved as
+  `.xlsx` and reported downstream as "could not parse", which reads as a
+  problem with the dataset rather than with reaching it. HTML served in place
+  of a data file is now detected, discarded and reported as blocked.
+- `7z` lists RAR5 members and then writes every one as zero bytes when it
+  lacks the codec, with an exit status that does not reveal it. Archive
+  expansion now inspects the output, raises `ArchiveError`, and removes the
+  half-written directory so empty files are never screened.
 - The GenBank queries file was fed directly to `efetch?id=`, so only literal
   accessions could ever resolve and `genbank_search` was never called. Lines
   are now classified as accession ranges, accessions or Entrez queries, and

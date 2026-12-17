@@ -8,6 +8,10 @@
 # Status values:
 #   verified_suitable    retrieved and screened; carries a three-state response
 #   verified_unsuitable  retrieved and screened; does not
+#   unsuitable_as_retrieved
+#                        what was retrieved is unsuitable, but part of the
+#                        deposit could not be retrieved and could change the
+#                        verdict. The note must say which file and why.
 #   reachable            an artifact URL that resolves, not yet screened
 #   blocked              the host refuses automated retrieval (bot detection)
 #   no_artifact          no processed table is published; reads only
@@ -57,7 +61,7 @@ candidates:
   # Best remaining candidates
   # -------------------------------------------------------------------------
   wuhan_shenzhen_megacities:
-    status: reachable
+    status: unsuitable_as_retrieved
     title: "Urbanization-driven divergence in rodent viromes in Chinese megacities"
     citation: "Communications Biology (2026) s42003-026-10711-0"
     pmcid: PMC13428746
@@ -67,18 +71,53 @@ candidates:
     urban_arm: true
     wild_arm: unknown
     artifacts:
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM3_ESM.xlsx"
+        name: supplementary_data_1.xlsx
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM4_ESM.xlsx"
+        name: supplementary_data_2.xlsx
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM5_ESM.xlsx"
+        name: supplementary_data_3.xlsx
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM6_ESM.xlsx"
+        name: supplementary_data_4.xlsx
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM7_ESM.xlsx"
+        name: supplementary_data_5.xlsx
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM8_ESM.xlsx"
+        name: supplementary_data_6.xlsx
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM9_ESM.xlsx"
+        name: supplementary_data_7.xlsx
       - url: "https://ndownloader.figshare.com/files/66416057"
         name: Data_Commsbio260708.rar
         approx_bytes: 12748552
-        note: "RAR archive; needs 7z to expand. Figshare declares no licence."
-      - url: "https://pmc.ncbi.nlm.nih.gov/articles/instance/13428746/bin/42003_2026_10711_MOESM3_ESM.xlsx"
-        name: supplementary_data_1.xlsx
-        note: "PMC serves a reCAPTCHA interstitial; expect this to be blocked."
+        note: >-
+          RAR5. Neither 7z nor any installed tool can decode it here, so it is
+          retrieved and left unexpanded. It is the only source of OTUtable.xlsx,
+          which the Springer supplement does not carry.
     note: >-
-      1,072 rodents, 81.4% Rattus norvegicus, across two megacities. The most
-      promising untested candidate: it is explicitly an urbanization-gradient
-      design, which is the axis BtCN-Virome was meant to supply. Whether it
-      carries a zero-inclusive matrix is exactly what the scan must determine.
+      Retrieved and screened 2026-12-17. The design is the best found so far
+      and the detections are the wrong shape.
+
+      What it has: 1,073 animals; a per-animal Habitat_type with 8 levels
+      including Urban_residential (511), Rural_residential (188), Field (24)
+      and Shrub (2), so there is a genuine non-urban arm; two host species
+      present in both arms (R. norvegicus 694/179, R. tanezumi 145/35), which
+      satisfies the G5 overlap requirement that Kane et al. failed; per-library
+      depth as Non-rRNA_reads, median 5.1M; and per-library pool size.
+
+      What it lacks: zeros. Supplementary data 3 is one row per detected viral
+      contig — 129 rows across 68 libraries and 35 virus species, covering 5.4%
+      of the 68 x 35 grid. The other 94.6% is ambiguous between absent and
+      never screened, which is precisely the distinction Sieve's likelihood
+      needs. None of the seven Springer tables is a detection matrix.
+
+      Also pooled: 1,073 animals into 68 libraries, median pool size 17,
+      max 24. Host species is recorded per animal but a library spans many
+      animals, so single-host modelling would drop any mixed-species pool.
+
+      One file could change this. `OTUtable.xlsx` sits in the Figshare RAR and
+      is not in the Springer supplement; an OTU table is the shape that would
+      carry zeros. The archive is RAR5 and no installed tool can decode it
+      (7z reports "Unsupported Method" for all 17 members). Install `unar` and
+      re-run the scan to settle it.
 
   he2022_game_animals:
     status: blocked

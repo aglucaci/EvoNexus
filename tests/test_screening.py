@@ -254,8 +254,8 @@ def test_shipped_registry_is_well_formed():
     """Every candidate needs a status the scan knows how to act on."""
     from sieve.core.config import load_config
     cfg = load_config("screening_candidates")
-    known = {"verified_suitable", "verified_unsuitable", "reachable", "blocked",
-             "no_artifact", "literature_only"}
+    known = {"verified_suitable", "verified_unsuitable", "unsuitable_as_retrieved",
+             "reachable", "blocked", "no_artifact", "literature_only"}
     for name, spec in cfg["candidates"].items():
         assert spec.get("status") in known, f"{name}: {spec.get('status')}"
         assert spec.get("title"), f"{name} has no title"
@@ -263,3 +263,78 @@ def test_shipped_registry_is_well_formed():
             continue
         assert spec.get("rejected_because") or spec.get("note"), \
             f"{name} is not usable but records no reason"
+        if spec["status"] == "unsuitable_as_retrieved":
+            # The whole point of this status is that something is missing;
+            # a note that does not say what cannot be acted on.
+            assert "OTUtable" in spec["note"] or "could not" in spec["note"].lower(), \
+                f"{name} must name the file that could change the verdict"
+
+
+# --- failures that must not be mistaken for bad data -----------------------
+
+
+def test_html_challenge_page_is_not_stored_as_data(tmp_path):
+    """A reCAPTCHA page served under a data filename is blocked access.
+
+    Keeping it would feed a challenge page to the screener and report a parse
+    failure, which reads as a problem with the dataset rather than with
+    reaching it.
+    """
+    from sieve.acquire.screen import scan_candidates
+
+    class Challenger:
+        def download(self, url, dest):
+            from pathlib import Path
+            Path(dest).parent.mkdir(parents=True, exist_ok=True)
+            Path(dest).write_text(
+                "<!doctype html><html><head><title>reCAPTCHA</title></head></html>"
+            )
+
+    summary = scan_candidates(_registry(), tmp_path, client=Challenger())
+    art = summary["candidates"]["fetchable"]["artifacts"][0]
+    assert art["status"] == "blocked"
+    assert "bot challenge" in art["reason"]
+    assert not (tmp_path / "raw" / "fetchable" / "x.csv").exists()
+
+
+def test_zero_byte_extraction_raises_rather_than_looking_like_bad_data(tmp_path):
+    """7z lists RAR5 members then writes them all as zero bytes.
+
+    Exit status does not catch it. Left alone it surfaces downstream as
+    'could not parse', blaming the dataset for a missing codec.
+    """
+    import zipfile
+
+    from sieve.acquire.screen import ArchiveError, _expand_archive
+
+    archive = tmp_path / "empty_members.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("a.xlsx", "")
+        zf.writestr("b.xlsx", "")
+    with pytest.raises(ArchiveError, match="zero bytes"):
+        _expand_archive(archive, tmp_path / "out")
+
+
+def test_html_sniffing_accepts_real_tables(tmp_path):
+    from sieve.acquire.screen import _looks_like_html
+    real = tmp_path / "t.csv"
+    real.write_text("a,b\n1,2\n")
+    assert not _looks_like_html(real)
+    page = tmp_path / "p.csv"
+    page.write_text("  <!DOCTYPE HTML><html>")
+    assert _looks_like_html(page)
+
+
+def test_zip_slip_members_are_not_written(tmp_path):
+    """An archive from a third party must not write outside its destination."""
+    import zipfile
+
+    from sieve.acquire.screen import _expand_archive
+    archive = tmp_path / "evil.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("../escaped.csv", "a,b\n1,2\n")
+        zf.writestr("fine.csv", "a,b\n1,2\n")
+    out = tmp_path / "out"
+    _expand_archive(archive, out)
+    assert not (tmp_path / "escaped.csv").exists()
+    assert (out / "fine.csv").exists()

@@ -38,6 +38,7 @@ import numpy as np
 import pandas as pd
 
 __all__ = [
+    "ArchiveError",
     "ScreenResult",
     "classify_layout",
     "screen_dataframe",
@@ -398,6 +399,19 @@ def screen_report_markdown(results: list[ScreenResult]) -> str:
 _FETCHABLE = {"reachable", "verified_suitable", "verified_unsuitable"}
 
 
+class ArchiveError(RuntimeError):
+    """An archive was retrieved but could not be expanded here."""
+
+
+def _looks_like_html(path: Path) -> bool:
+    """True when a file's first bytes are an HTML document."""
+    try:
+        head = path.open("rb").read(512).lstrip().lower()
+    except OSError:
+        return False
+    return head.startswith((b"<!doctype html", b"<html", b"<!--"))
+
+
 def _expand_archive(path: Path, dest: Path) -> list[Path]:
     """Expand a downloaded archive into `dest`, returning the files written.
 
@@ -426,14 +440,34 @@ def _expand_archive(path: Path, dest: Path) -> list[Path]:
         with tarfile.open(path) as tf:
             tf.extractall(dest, filter="data")
     elif suffix == ".rar":
-        exe = shutil.which("7z") or shutil.which("unar") or shutil.which("unrar")
+        exe = shutil.which("unar") or shutil.which("unrar") or shutil.which("7z")
         if not exe:
-            return []
-        subprocess.run([exe, "x", "-y", f"-o{dest}", str(path)],
-                       check=False, capture_output=True, timeout=600)
+            raise ArchiveError("no RAR tool found (install `unar`)")
+        cmd = ([exe, "-f", "-o", str(dest), str(path)] if exe.endswith("unar")
+               else [exe, "x", "-y", f"-o{dest}", str(path)])
+        proc = subprocess.run(cmd, check=False, capture_output=True, timeout=900)
+        out = (proc.stdout + proc.stderr).decode("utf-8", errors="replace")
+        # 7z lists RAR5 entries happily and then writes every one as zero bytes
+        # when it lacks the codec. Exit status alone does not catch it, so the
+        # emptiness is checked directly: a silent zero-byte extraction would
+        # otherwise surface downstream as "could not parse", which points at
+        # the data when the problem is the tool.
+        if "Unsupported Method" in out or "Cannot open" in out:
+            raise ArchiveError(
+                f"{Path(exe).name} cannot decode this archive (likely RAR5): "
+                + "; ".join(line for line in out.splitlines()
+                            if "ERROR" in line)[:300]
+            )
     else:
         return []
-    return [p for p in dest.rglob("*") if p.is_file()]
+
+    written = [p for p in dest.rglob("*") if p.is_file()]
+    if written and all(p.stat().st_size == 0 for p in written):
+        raise ArchiveError(
+            f"{len(written)} files extracted, every one zero bytes: the archive "
+            "tool reported success but decoded nothing"
+        )
+    return written
 
 
 def scan_candidates(
@@ -505,13 +539,31 @@ def scan_candidates(
                     fetched.append({"name": fname, "status": "unavailable",
                                     "error": f"{type(exc).__name__}: {exc}"})
                     continue
+            if _looks_like_html(target) and target.suffix.lower() not in {".html", ".htm"}:
+                # A reCAPTCHA or "preparing to download" page served with a data
+                # filename. Keeping it would put a challenge page into the
+                # screener and report a parse failure, which reads as a problem
+                # with the dataset rather than with access to it.
+                target.unlink(missing_ok=True)
+                fetched.append({"name": fname, "status": "blocked",
+                                "reason": "host returned an HTML page, not the file "
+                                          "(bot challenge or interstitial)"})
+                continue
             rec = {"name": fname, "status": "ok",
                    "bytes": target.stat().st_size, "sha256": sha256_file(target)}
             if target.suffix.lower() in {".zip", ".rar", ".tar", ".gz", ".tgz"}:
-                written = _expand_archive(target, dest / f"{target.stem}_expanded")
-                rec["expanded_files"] = len(written)
-                if not written:
-                    rec["note"] = "could not expand; no archive tool available"
+                expanded = dest / f"{target.stem}_expanded"
+                try:
+                    written = _expand_archive(target, expanded)
+                    rec["expanded_files"] = len(written)
+                except ArchiveError as exc:
+                    # A half-done extraction leaves zero-byte files that would
+                    # then be screened and reported as unreadable tables,
+                    # blaming the dataset for a missing codec.
+                    import shutil as _shutil
+                    _shutil.rmtree(expanded, ignore_errors=True)
+                    rec["status"] = "unexpanded"
+                    rec["error"] = str(exc)
             fetched.append(rec)
 
         entry["artifacts"] = fetched
