@@ -338,3 +338,42 @@ def test_zip_slip_members_are_not_written(tmp_path):
     _expand_archive(archive, out)
     assert not (tmp_path / "escaped.csv").exists()
     assert (out / "fine.csv").exists()
+
+
+# --- selection on the outcome ----------------------------------------------
+
+
+def test_matrix_restricted_to_samples_with_a_hit_is_not_suitable():
+    """The trap a high zero rate alone does not catch.
+
+    A matrix can be 93% zeros and still be selected on the response, if the
+    rows are exactly the samples that had at least one detection. The zeros
+    within a row are real; the row set is what is wrong.
+    """
+    rng = np.random.default_rng(3)
+    n_row, n_col = 56, 35
+    v = np.zeros((n_row, n_col))
+    for i in range(n_row):                       # guarantee every row has a hit
+        v[i, rng.integers(n_col)] = rng.random() * 100
+    for j in range(n_col):                       # and every column
+        v[rng.integers(n_row), j] = rng.random() * 100
+    df = pd.DataFrame(v, index=[f"Pool-{i}" for i in range(n_row)],
+                      columns=[f"Virus_{j}" for j in range(n_col)])
+    res = screen_dataframe(df)
+    assert res.zero_fraction > 0.5
+    assert res.verdict == "undetermined"
+    assert "conditional on the outcome" in " ".join(res.reasons)
+
+
+def test_unconditioned_matrix_keeps_its_all_zero_samples():
+    """Xin et al.'s matrix has 89 of 653 samples with no detection at all."""
+    df = _detection_matrix(n_virus=40, n_sample=200, zero_fraction=0.97, seed=11)
+    res = screen_dataframe(df)
+    assert res.verdict == "suitable"
+    assert res.all_zero_cols > 0
+    assert "unconditioned sample set" in " ".join(res.reasons)
+
+
+def test_all_zero_counts_are_reported_for_a_suitable_matrix():
+    res = screen_dataframe(_detection_matrix(n_virus=30, n_sample=150, zero_fraction=0.95))
+    assert res.all_zero_rows is not None and res.all_zero_cols is not None

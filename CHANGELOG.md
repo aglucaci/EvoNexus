@@ -40,12 +40,17 @@ All notable changes to Sieve are recorded here. The format follows
   tracked revision remains in history.
 
 ### Added
-- Screened the Wuhan/Shenzhen megacities rodent dataset (Comms Biol 2026).
-  Best design found so far — a genuine non-urban arm, two host species in both
-  arms, per-library depth and pool size — but its detections are positives
-  only: 129 rows over a 68 x 35 grid, 5.4% of cells. Recorded as
-  `unsuitable_as_retrieved`, because `OTUtable.xlsx` in its RAR5 archive could
-  change the verdict and no installed tool can decode it.
+- Screened the Wuhan/Shenzhen megacities rodent dataset (Comms Biol 2026),
+  RAR included. Best design found — a genuine non-urban arm, two host species
+  in both, per-library depth and pool size — and `OTUtable.xlsx` is a real
+  detection matrix, 56 x 35 at 93.4% explicit zeros. It is still unusable: its
+  56 rows are exactly the 56 libraries that had at least one detection, so the
+  row set is selected on the response. Possibly repairable; the registry
+  records the check that would settle it.
+- The screener now detects selection on the outcome. In a sparse matrix, no
+  row and no column being entirely zero means the samples were probably chosen
+  for having a hit. Caught the case above, which a zero-rate test alone passed
+  as suitable.
 - **Constraint-2 screener** (`sieve screen`, `sieve scan`). Answers one
   question mechanically: does a candidate table distinguish a tested-and-absent
   cell from a never-tested one? Reports layout, explicit-zero fraction and

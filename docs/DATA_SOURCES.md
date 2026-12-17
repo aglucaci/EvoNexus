@@ -143,6 +143,13 @@ made:
   samples, whose identifiers share a naming skeleton (`M2112DBH01`,
   `M2112DBH02`, …), while covariates carry distinct semantic names (`hurs10`,
   `pet10`, `sfcwind10`, …).
+- **A high zero rate is not enough on its own.** The Wuhan/Shenzhen OTU table
+  is 93.4% explicit zeros and still unusable: its 56 rows are exactly the 56
+  libraries that had at least one detection, so the row set is selected on the
+  response. The screener catches this without needing the library list — in a
+  sparse matrix, no row and no column being entirely zero is the signature. A
+  real screened panel leaves some samples with nothing in them; Xin et al.'s
+  has 89 of 653.
 - **A low zero rate is `undetermined`, not `suitable`.** A matrix filtered to
   lineages that appeared somewhere has zeros that look explicit but are
   conditioned on detection elsewhere. The screener refuses to guess, because a

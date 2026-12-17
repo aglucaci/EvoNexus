@@ -61,7 +61,7 @@ candidates:
   # Best remaining candidates
   # -------------------------------------------------------------------------
   wuhan_shenzhen_megacities:
-    status: unsuitable_as_retrieved
+    status: verified_unsuitable
     title: "Urbanization-driven divergence in rodent viromes in Chinese megacities"
     citation: "Communications Biology (2026) s42003-026-10711-0"
     pmcid: PMC13428746
@@ -89,35 +89,37 @@ candidates:
         name: Data_Commsbio260708.rar
         approx_bytes: 12748552
         note: >-
-          RAR5. Neither 7z nor any installed tool can decode it here, so it is
-          retrieved and left unexpanded. It is the only source of OTUtable.xlsx,
-          which the Springer supplement does not carry.
+          RAR5; needs `unar` (7z lists the members and then writes every one
+          as zero bytes). The only source of OTUtable.xlsx, which the Springer
+          supplement does not carry.
     note: >-
-      Retrieved and screened 2026-12-17. The design is the best found so far
-      and the detections are the wrong shape.
+      Fully retrieved and screened 2026-12-17, RAR included.
 
-      What it has: 1,073 animals; a per-animal Habitat_type with 8 levels
+      What it has: 1,073 animals; per-animal Habitat_type with 8 levels
       including Urban_residential (511), Rural_residential (188), Field (24)
-      and Shrub (2), so there is a genuine non-urban arm; two host species
-      present in both arms (R. norvegicus 694/179, R. tanezumi 145/35), which
-      satisfies the G5 overlap requirement that Kane et al. failed; per-library
-      depth as Non-rRNA_reads, median 5.1M; and per-library pool size.
+      and Shrub (2), so there is a genuine non-urban arm; two host species in
+      both arms (R. norvegicus 694/179, R. tanezumi 145/35), satisfying the G5
+      overlap requirement that Kane et al. failed; per-library depth
+      (Non-rRNA_reads, median 5.1M) and per-library pool size.
 
-      What it lacks: zeros. Supplementary data 3 is one row per detected viral
-      contig — 129 rows across 68 libraries and 35 virus species, covering 5.4%
-      of the 68 x 35 grid. The other 94.6% is ambiguous between absent and
-      never screened, which is precisely the distinction Sieve's likelihood
-      needs. None of the seven Springer tables is a detection matrix.
+      OTUtable.xlsx IS a detection matrix: 56 pools x 35 viruses, 93.4%
+      explicit zeros. But its 56 rows are exactly the 56 libraries that had at
+      least one detection, and the 12 libraries with none are absent
+      altogether. No row and no column is entirely zero. The row set is
+      therefore selected on the response the model estimates, so the zeros are
+      conditional on the outcome even though each one is individually real.
 
-      Also pooled: 1,073 animals into 68 libraries, median pool size 17,
-      max 24. Host species is recorded per animal but a library spans many
-      animals, so single-host modelling would drop any mixed-species pool.
+      This may be repairable, and the repair is checkable rather than
+      assumed. Supplementary data 2 lists all 68 libraries with their depth,
+      and Supplementary data 3 shows the same 56 as the only ones with viral
+      contigs. If the authors ran one screen across all 68 and simply omitted
+      empty rows when tabulating, the 12 are true all-zero rows and the matrix
+      reconstructs to 68 x 35. If they were excluded for any other reason —
+      QC, depth, contamination — they are unassessable and must not be filled
+      with zeros. Resolve against the paper's methods before relying on it;
+      do not infer it from the table.
 
-      One file could change this. `OTUtable.xlsx` sits in the Figshare RAR and
-      is not in the Springer supplement; an OTU table is the shape that would
-      carry zeros. The archive is RAR5 and no installed tool can decode it
-      (7z reports "Unsupported Method" for all 17 members). Install `unar` and
-      re-run the scan to settle it.
+      Still pooled: 1,073 animals into 68 libraries, median pool size 17.
 
   he2022_game_animals:
     status: blocked

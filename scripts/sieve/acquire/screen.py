@@ -95,6 +95,8 @@ class ScreenResult:
     blank_cells: int = 0
     positive_cells: int = 0
     zero_fraction: float | None = None
+    all_zero_rows: int | None = None
+    all_zero_cols: int | None = None
     blank_fraction: float | None = None
     has_depth_column: bool = False
     has_habitat_column: bool = False
@@ -225,12 +227,39 @@ def screen_dataframe(df: pd.DataFrame, path: str = "<frame>") -> ScreenResult:
                 "from never-tested"
             )
         elif res.zero_fraction is not None and res.zero_fraction >= 0.50:
-            res.verdict = "suitable"
-            res.reasons.append(
-                f"{zeros:,} of {total:,} cells ({res.zero_fraction:.1%}) are explicit "
-                "zeros against a common panel, so absence is recorded rather than "
-                "inferred from omission"
-            )
+            numeric = block.apply(pd.to_numeric, errors="coerce").fillna(0.0)
+            res.all_zero_rows = int((numeric.to_numpy().sum(axis=1) == 0).sum())
+            res.all_zero_cols = int((numeric.to_numpy().sum(axis=0) == 0).sum())
+            if res.all_zero_rows == 0 and res.all_zero_cols == 0:
+                # Every row and every column holds at least one positive. In a
+                # sparse matrix that is not what an unconditioned sample set
+                # looks like: screening a real panel leaves some samples with
+                # nothing in them. Its absence means the rows were probably
+                # selected *because* they had a detection, which makes the
+                # zeros conditional on the response the model is trying to
+                # estimate. The within-row zeros may be real; the row set is
+                # the problem.
+                res.verdict = "undetermined"
+                res.reasons.append(
+                    f"{res.zero_fraction:.1%} of cells are zero, but no row and no "
+                    "column is entirely zero. A screened panel normally leaves some "
+                    "samples with no detection at all, so this looks like a matrix "
+                    "restricted to samples that had at least one hit — which makes "
+                    "the zeros conditional on the outcome. Check the row set against "
+                    "the full library list before using it"
+                )
+            else:
+                res.verdict = "suitable"
+                res.reasons.append(
+                    f"{zeros:,} of {total:,} cells ({res.zero_fraction:.1%}) are "
+                    "explicit zeros against a common panel, so absence is recorded "
+                    "rather than inferred from omission"
+                )
+                res.reasons.append(
+                    f"{res.all_zero_rows} rows and {res.all_zero_cols} columns are "
+                    "entirely zero, which is what an unconditioned sample set looks "
+                    "like: some samples were screened and nothing was found"
+                )
         else:
             res.verdict = "undetermined"
             res.reasons.append(
@@ -396,7 +425,12 @@ def screen_report_markdown(results: list[ScreenResult]) -> str:
 #: reported from the registry without a network call — `blocked` in particular,
 #: because those hosts refuse automated retrieval and that is to be respected
 #: rather than worked around.
-_FETCHABLE = {"reachable", "verified_suitable", "verified_unsuitable"}
+#: `unsuitable_as_retrieved` belongs here precisely because it means part of
+#: the deposit could not be retrieved: leaving it out would make a status whose
+#: whole purpose is "try again when the tooling allows" the one status the scan
+#: refuses to retry.
+_FETCHABLE = {"reachable", "verified_suitable", "verified_unsuitable",
+              "unsuitable_as_retrieved"}
 
 
 class ArchiveError(RuntimeError):
