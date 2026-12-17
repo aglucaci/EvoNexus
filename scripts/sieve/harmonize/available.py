@@ -5,13 +5,16 @@ dataset-specific builder whose deposit it can find, writes that dataset's
 canonical tables, and reports — per dataset — how many cells it contributes
 and whether it can reach the primary habitat contrast at all.
 
-The reporting matters as much as the building. The two suitable datasets fail
-in opposite directions: Xin et al. has 2,408 unpooled libraries and no habitat
-label, Xiang et al. has habitat and 68 pooled libraries. A combined run that
-printed one cell count would make the result look like a single large study,
-when in fact only one of the two can enter the habitat contrast. Every report
-this module writes therefore separates *cells harmonized* from *cells that can
-reach the contrast*.
+The reporting matters as much as the building. The three suitable datasets
+fail in three different directions. Xin et al. has 2,408 unpooled libraries
+and no habitat label at any level. Xiang et al. has habitat and 68 pooled
+libraries, and is the only one whose arms are the declared ones. He et al.
+has 239 pooled libraries and two real habitat arms, but they are agricultural
+and wild — a different estimand, not more of the same. A combined run that
+printed one cell count would make all this look like a single large study.
+Every report this module writes therefore separates *cells harmonized* from
+*cells that can reach the contrast*, and `reaches_contrast` means the
+**declared** contrast, never "has a habitat variable".
 
 Combining is offered but is not the default. The canonical IDs are namespaced
 by dataset, so concatenation is safe mechanically; what is not safe is
@@ -58,6 +61,34 @@ def _xin_probe(deposit: Path) -> bool:
     return True
 
 
+def _he_builder(deposit: str | Path, out: str | Path) -> dict[str, Any]:
+    from sieve.harmonize.he2022 import run_build_he2022
+    return run_build_he2022(deposit, out)
+
+
+def _he_probe(deposit: Path) -> bool:
+    """Both spreadsheets *and* RunInfo, because depth is not optional here.
+
+    The He deposit publishes RPM without its denominator, so read depth has
+    to come from SRA RunInfo. A probe that accepted the spreadsheets alone
+    would let `discover` claim the deposit and then fail inside the build,
+    which reads as a broken builder rather than an incomplete download.
+    """
+    from sieve.harmonize.he2022 import (
+        LIBRARIES_FILE,
+        MATRIX_FILE,
+        DepositError,
+        _find,
+        _find_runinfo,
+    )
+    try:
+        _find(deposit, LIBRARIES_FILE, "Table S1")
+        _find(deposit, MATRIX_FILE, "Table S2")
+    except DepositError:
+        return False
+    return bool(_find_runinfo(deposit))
+
+
 #: The datasets this pipeline knows how to harmonize, in the order a report
 #: should list them. A dataset earns a place here only after `sieve screen`
 #: says its response is three-state; see config/screening_candidates.yaml.
@@ -75,6 +106,19 @@ BUILDERS: dict[str, dict[str, Any]] = {
         "probe": _xin_probe,
         "reaches_contrast": False,
         "note": "unpooled and large, but publishes no habitat label at any level",
+    },
+    "he2022_game_animals": {
+        "title": "He et al. 2022, game animals",
+        "build": _he_builder,
+        "probe": _he_probe,
+        # False refers to the DECLARED primary contrast only. This deposit has
+        # two real habitat arms; they are agricultural and wild, where the
+        # primary estimand is settlement vs greenspace.
+        "reaches_contrast": False,
+        "note": ("239 pooled libraries with a captivity axis: it reaches an "
+                 "agricultural-vs-wild contrast, which is a different "
+                 "estimand from the declared one in viral_filters.yaml and "
+                 "must not be pooled with it"),
     },
 }
 

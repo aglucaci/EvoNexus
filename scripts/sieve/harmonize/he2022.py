@@ -267,13 +267,17 @@ def _reachable_contrast(
                 "shared_host_species": shared,
             }
 
+    # The config names the pair as `exposed` / `reference`; the keys above are
+    # built from a sorted pair, so the lookup has to be sorted too or a
+    # reachable contrast is reported as missing.
     declared = (filters.get("habitat_contrast") or {}) if filters else {}
-    primary = "_vs_".join(
-        str(declared.get(side, "")) for side in ("reference", "comparison")
-    )
+    exposed = str(declared.get("exposed", "settlement"))
+    reference = str(declared.get("reference", "wild"))
+    primary = "_vs_".join(sorted((exposed, reference)))
     return {
         "pairs": pairs,
-        "declared_primary_contrast": primary if declared else None,
+        "declared_primary_contrast": f"{exposed} vs {reference}",
+        "declared_contrast_key": primary,
         "declared_contrast_reachable": bool(
             primary in pairs and pairs[primary]["libraries_after_overlap_gate"] > 0
         ),
@@ -591,29 +595,79 @@ def run_build_he2022(
     deposit_dir: str | Path,
     out_dir: str | Path,
     zoo_habitat: str = "unknown",
+    mapping_config: str = "metadata_mapping",
+    filters_config: str = "viral_filters",
 ) -> dict[str, Any]:
-    """Build and write the canonical tables plus a diagnostics JSON."""
-    import json
+    """Build the canonical tables and write them, with a run record.
 
+    Returns the same shape as ``run_build_xiang2026`` and
+    ``run_build_xin2025`` — ``status`` and ``summary`` keys included — because
+    ``sieve.harmonize.available`` reads every builder through one contract.
+    """
+    from sieve.core.io import write_json, write_table
+    from sieve.core.provenance import RunRecord
     from sieve.core.schema import check_foreign_keys, validate_table
-
-    result = build_he2022(deposit_dir, zoo_habitat=zoo_habitat)
-    tables, diagnostics = result["tables"], result["diagnostics"]
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-
-    problems: dict[str, list[str]] = {}
-    for name, frame in tables.items():
-        issues = validate_table(frame, name, strict=False)
-        if issues:
-            problems[name] = issues
-        frame.to_parquet(out / f"{name}.parquet", index=False)
-
-    fk_issues = check_foreign_keys(tables, strict=False)
-    diagnostics["validation"] = {"tables": problems, "foreign_keys": fk_issues}
-
-    (out / "he2022_diagnostics.json").write_text(
-        json.dumps(diagnostics, indent=2, default=str), encoding="utf-8"
+    record = RunRecord(
+        step="harmonize_he2022",
+        params={"deposit_dir": str(deposit_dir),
+                "zoo_habitat": zoo_habitat,
+                "mapping_config": mapping_config,
+                "filters_config": filters_config},
     )
-    return diagnostics
+
+    deposit = Path(deposit_dir)
+    try:
+        record.add_input(_find(deposit, LIBRARIES_FILE, "Table S1"),
+                         role="deposit:Table S1")
+        record.add_input(_find(deposit, MATRIX_FILE, "Table S2"),
+                         role="deposit:Table S2")
+        runinfo_paths = _find_runinfo(deposit)
+        if not runinfo_paths:
+            raise DepositError(
+                f"No SRA RunInfo CSV under {deposit}; see load_deposit for the "
+                "two commands that fetch it."
+            )
+        for path in runinfo_paths:
+            record.add_input(path, role="deposit:runinfo")
+    except DepositError as exc:
+        record.error(str(exc))
+        record.finish(out / "run_record_he2022.json", status="failed")
+        raise
+
+    built = build_he2022(
+        deposit_dir,
+        mapping_cfg=load_config(mapping_config),
+        filters=load_config(filters_config),
+        zoo_habitat=zoo_habitat,
+    )
+    tables = built["tables"]
+
+    schema_problems: dict[str, Any] = {}
+    written: dict[str, str] = {}
+    for name, df in tables.items():
+        issues = validate_table(df, name, strict=False)
+        if issues:
+            schema_problems[name] = issues
+            for issue in issues:
+                record.warn(f"{name}: {issue}")
+        path = write_table(df, out / name)
+        written[name] = str(path)
+        record.add_output(path, role=f"canonical:{name}")
+
+    fk_problems = check_foreign_keys(tables, strict=False)
+    for problem in fk_problems:
+        record.warn(f"foreign key: {problem}")
+
+    diagnostics = dict(built["diagnostics"])
+    diagnostics["schema_problems"] = schema_problems
+    diagnostics["foreign_key_problems"] = fk_problems
+    diag_path = write_json(diagnostics, out / "he2022_diagnostics.json")
+    record.add_output(diag_path, role="diagnostics")
+
+    status = "ok" if not schema_problems and not fk_problems else "warning"
+    record.finish(out / "run_record_he2022.json", status=status)
+    return {"tables": written, "diagnostics": str(diag_path),
+            "status": status, "summary": built["diagnostics"]}

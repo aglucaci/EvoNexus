@@ -7,6 +7,51 @@ All notable changes to Sieve are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`sieve build-he`** — canonical tables from the He et al. 2022 deposit,
+  and the dataset is registered in `harmonize/available.py` so
+  `sieve harmonize-available` discovers it. Verified against the real
+  deposit: 239 libraries x 102 lineages = 24,378 cells, 219 positive, 99.10%
+  zero; 1,941 animals over 18 species with 26 libraries carrying no pool
+  size; all seven tables validate clean with no foreign-key problems.
+- The builder **requires SRA RunInfo** for PRJNA793740 and PRJNA795267 and
+  refuses without it. The deposit publishes RPM but not its denominator, and
+  `build_analysis_frame` filters on `effective_depth.notna() & > 0`, so a
+  depth-less build would write valid-looking tables that contribute zero
+  rows. `LibraryName` matches Table S1's `Library` exactly — 239 runs, one
+  per library, both directions. The depths are post-QC spots, which
+  approximates rather than reproduces the authors' normalisation; the
+  builder says so in `effective_depth_definition` instead of implying they
+  are the same quantity.
+- `--zoo-habitat`, default `unknown`. Breeding maps to `agricultural` and
+  Wild to `wild`, but a zoo enclosure is a built structure whose animals are
+  exposed to keepers and imported feed rather than to a city, so the 33 zoo
+  libraries stay out of every contrast unless the caller decides otherwise.
+  Recorded either way in the diagnostics.
+- The agricultural-vs-wild ledger: 24,378 harmonized -> 23,422 eligible
+  lineages -> 20,188 known habitat -> **10,094 entering the likelihood**, and
+  **4,851 after the overlap gate**, from 99 libraries, 49 lineage units and
+  105 positives over seven host species present in both arms.
+
+### Changed
+- `reaches_contrast` in `harmonize/available.py` is documented as meaning the
+  **declared** contrast only. It is `False` for He et al. 2022, which has two
+  real habitat arms; they are simply not the declared pair.
+- The `He et al. 2022 — not enabled` section of `docs/DATA_SOURCES.md` said
+  its table had not been inspected. It has been; the section now records what
+  the deposit holds and how to build it.
+
+### Known limitation
+- Run under the declared settlement-vs-wild contrast with zoos left
+  `unknown`, `build_analysis_frame` returns `status: "ok"` for this deposit
+  with 496 cells from 31 libraries that are **all `wild`** — a one-armed
+  frame that the overlap gate then empties. `status: "ok"` is not a claim
+  that a contrast exists; nothing currently checks that both poles are
+  populated.
+- With `--zoo-habitat settlement` the declared settlement-vs-wild contrast
+  does become reachable here (64 libraries, 47 after the overlap gate, 5
+  shared species) — the only route to the declared estimand anywhere in the
+  registry. It is not recommended: the contrast would rest entirely on
+  reading a zoo as a city.
 - **He et al. 2022 (*Cell* 185:1117-1129.e8) is no longer blocked, and is
   `verified_suitable` at library grain** — the second library-grain dataset in
   the registry and the larger one. PMC still serves a reCAPTCHA on its

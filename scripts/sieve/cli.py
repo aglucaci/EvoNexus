@@ -225,6 +225,52 @@ def cmd_build_xin(args) -> int:
     return 0 if result["status"] == "ok" else 2
 
 
+def cmd_build_he(args) -> int:
+    """Build canonical tables from the He et al. 2022 game-animal deposit."""
+    from sieve.harmonize.he2022 import DepositError, run_build_he2022
+
+    try:
+        result = run_build_he2022(args.deposit_dir, args.out,
+                                  zoo_habitat=args.zoo_habitat)
+    except DepositError as exc:
+        print(f"[sieve] {exc}")
+        return 1
+
+    summary = result["summary"]
+    counts, habitat = summary["counts"], summary["habitat"]
+    print(f"  {counts['libraries']} libraries x {counts['viruses']} lineages "
+          f"= {counts['detections_cells']} cells "
+          f"({counts['detections_positive']} positive, "
+          f"{counts['zero_fraction']:.2%} zero)")
+    print(f"  {counts['animals']:.0f} animals in {counts['libraries']} pools, "
+          f"{counts['host_species']} species; "
+          f"{counts['pool_size_missing']} libraries have no pool size")
+    print("  habitat: " + ", ".join(f"{k} {v}" for k, v in habitat["counts"].items())
+          + f" (Living condition; zoos -> {habitat['zoo_habitat']})")
+
+    floor = summary["abundance_floor"]
+    print(f"  floor: RPM >= {floor['rpm']:g}, stated on the sheet; "
+          "a zero is below the floor in a screened library")
+    selection = summary["selection_on_outcome"]
+    print(f"  {selection['all_zero_libraries']} all-zero libraries, "
+          f"{selection['all_zero_viruses']} all-zero lineages "
+          f"-> {selection['verdict']}")
+
+    contrast = summary["contrast"]
+    for pair, detail in contrast["pairs"].items():
+        print(f"    {pair}: {detail['libraries_total']} libraries, "
+              f"{detail['libraries_after_overlap_gate']} after the overlap gate "
+              f"({len(detail['shared_host_species'])} shared species)")
+    if not contrast["declared_contrast_reachable"]:
+        print(f"  NOTE: the declared primary contrast "
+              f"({contrast['declared_primary_contrast']}) is NOT reachable here. "
+              "This deposit's axis is captivity, so it answers an "
+              "agricultural-vs-wild question instead.")
+
+    print(f"[sieve] wrote {args.out}")
+    return 0 if result["status"] == "ok" else 2
+
+
 def cmd_harmonize_available(args) -> int:
     """Harmonize every suitable deposit found under the given directories."""
     from sieve.harmonize.available import harmonize_available, report_markdown
@@ -514,6 +560,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="results/harmonize_xin2025",
                    help="output directory for the canonical tables and diagnostics")
     p.set_defaults(func=cmd_build_xin)
+
+    p = sub.add_parser("build-he",
+                       help="build canonical tables from the He et al. 2022 deposit")
+    p.add_argument("deposit_dir",
+                   help="directory holding mmc1.xlsx, mmc2.xlsx and the SRA "
+                        "RunInfo CSVs for PRJNA793740 and PRJNA795267")
+    p.add_argument("--out", default="results/harmonize_he2022",
+                   help="output directory for the canonical tables and diagnostics")
+    p.add_argument("--zoo-habitat", default="unknown",
+                   choices=["unknown", "settlement", "agricultural", "greenspace",
+                            "industrial", "wild"],
+                   help="habitat category for the 33 zoo libraries. Default "
+                        "'unknown' keeps them out of every contrast: a zoo "
+                        "enclosure sits in a settlement but exposes its animals "
+                        "to keepers and imported feed, not to the city")
+    p.set_defaults(func=cmd_build_he)
 
     p = sub.add_parser("harmonize-available",
                        help="harmonize every suitable deposit found on disk")

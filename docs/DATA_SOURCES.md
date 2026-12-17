@@ -392,14 +392,91 @@ and it is aggregate. That is not a coincidence: denominators survive
 publication because prevalence is the point, whereas a virome paper's zeros
 are a by-product nobody was asked to report.
 
-### He et al. 2022 — not enabled
+### He et al. 2022 — built, on its own contrast
 
-He et al. 2022 (*Cell*, DOI 10.1016/j.cell.2022.02.014) reports 239 **pooled**
-libraries, with Table S2 described as RPM per viral species per library. If
-its zeros prove explicit it would serve as the pooled-design counterpart to
-Xin et al.'s unpooled libraries — the role an individual-animal dataset played
-in the bat version of this study, inverted. It is declared `enabled: false`
-because that table has not been inspected, and nothing here may assume it.
+He et al. 2022 (*Cell* 185(7):1117-1129.e8, DOI 10.1016/j.cell.2022.02.014)
+is built by `sieve build-he`. Table S2 is 102 viral species × 239 pooled
+libraries of RPM at 99.10% zeros; Table S1 names all 239 with species, order,
+province, city, sample type, collection date, pool size and living condition.
+The two agree on every library name in both directions, so **no repair step
+exists for this deposit** — unlike Wuhan/Shenzhen.
+
+Its zeros are explicit, and both margins say so: 125 of 239 library columns
+and 19 of 102 virus rows are entirely zero. A matrix assembled from
+detections alone could show neither. The floor is declared rather than
+deduced — the sheet is named `Table S2 virus_RPM (RPM>=10)` — so a zero means
+"below 10 RPM in a screened library". Nothing is `unassessable`.
+
+#### How to build it
+
+```
+sieve build-he <deposit_dir> --out results/harmonize_he2022
+```
+
+`<deposit_dir>` needs four files, and the builder refuses without all four:
+
+```
+curl -O https://ars.els-cdn.com/content/image/1-s2.0-S0092867422001945-mmc1.xlsx
+curl -O https://ars.els-cdn.com/content/image/1-s2.0-S0092867422001945-mmc2.xlsx
+curl -s 'https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/sra-db-be.cgi?rettype=runinfo&term=PRJNA793740' -o runinfo_PRJNA793740.csv
+curl -s 'https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/sra-db-be.cgi?rettype=runinfo&term=PRJNA795267' -o runinfo_PRJNA795267.csv
+```
+
+**The RunInfo is not optional, and this is the one thing about the deposit
+worth knowing before using it.** The published tables give RPM but never its
+denominator, and `build_analysis_frame` filters on
+`effective_depth.notna() & > 0`. Without depth every row is dropped, and the
+build would otherwise appear to succeed while contributing nothing. Depth
+therefore comes from SRA RunInfo for PRJNA793740 and PRJNA795267, whose
+`LibraryName` column matches Table S1's `Library` exactly — 239 runs, one per
+library, in both directions. Those are post-QC spots, which *approximates*
+rather than reproduces the authors' normalisation; the builder records that
+in `effective_depth_definition` rather than implying the two are the same.
+
+#### The axis is captivity, not urbanisation
+
+`Living condition` is Breeding 175, Zoo 33, Wild 31. Breeding farms are
+animal agriculture, so they map to `agricultural`; wild maps to `wild`. Zoos
+are left **`unknown` by default**. A zoo enclosure stands inside a settlement,
+but the animal's exposure is to keepers, imported feed and other captive
+species rather than to a city, and calling it `settlement` would quietly make
+zoo pangolins comparable to city rats. `--zoo-habitat settlement` decides
+otherwise; the diagnostics record which way it went either way.
+
+That choice is load-bearing, so it is worth stating what it costs. With zoos
+left `unknown`, the declared settlement-vs-wild contrast is unreachable here.
+With `--zoo-habitat settlement` it becomes reachable at 64 libraries, 47
+after the overlap gate, over 5 shared species — the only route in the whole
+registry to the *declared* estimand. That is not a reason to take it. The
+contrast would rest entirely on reading a zoo as a city, and a result that
+depends on one debatable recode is not a result.
+
+#### What it yields
+
+On its own axis, agricultural versus wild:
+
+| stage | cells |
+|---|---|
+| harmonized | 24,378 |
+| assessable | 24,378 |
+| eligible lineages | 23,422 |
+| known habitat | 20,188 |
+| **entering the likelihood** | **10,094** |
+| after the overlap gate (G5) | 4,851 |
+
+That final figure is **99 libraries, 49 lineage units, 105 positives**, over
+seven host species present in both arms: *Callosciurus erythraeus*,
+*Erinaceus amurensis*, *Hystrix brachyura*, *Marmota himalayana*, *Myocastor
+coypus*, *Sciurus vulgaris* and *Vulpes lagopus*. For comparison, Xiang 2026
+reaches the declared-style contrast with 703 cells from 37 libraries and 19
+lineage units. He is roughly seven times the size — on a different question.
+
+One caution about reading `build_analysis_frame` output for this deposit.
+Run under the declared settlement-vs-wild contrast with zoos left `unknown`,
+it returns `status: "ok"` with 496 cells from 31 libraries that are **all
+`wild`** — a one-armed frame, which G5 then empties. The status is not a
+claim that a contrast exists; check that both poles are populated before
+trusting a run.
 
 ## Harmonizing what is available
 
@@ -420,6 +497,22 @@ sieve build-xiang path/to/wuhan_shenzhen --out results/harmonize_xiang2026
 ```bash
 sieve build-xin path/to/xin_supplementary --out results/harmonize_xin2025
 ```
+
+```bash
+sieve build-he path/to/he2022_deposit --out results/harmonize_he2022
+```
+
+`harmonize-available` finds the He deposit only when the RunInfo CSVs are
+beside the spreadsheets. The probe deliberately requires all four files: one
+that accepted the spreadsheets alone would let discovery claim the deposit
+and then fail inside the build, which reads as a broken builder rather than
+an incomplete download.
+
+A word on what `reaches_contrast` means in that report. It is **no** for He
+et al. 2022, and that does not mean the deposit has no habitat variable — it
+has two real arms. It means those arms are not the pair declared in
+`config/viral_filters.yaml`. The flag answers "can this deposit address the
+project's stated estimand?", never "does this deposit have habitat data?".
 
 Each builder is dataset-specific on purpose. The generic column mapping in
 `harmonize/canonical.py` cannot express "these 12 rows were omitted and the
