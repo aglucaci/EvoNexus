@@ -101,6 +101,11 @@ class StudyRecord:
     status: str | None = None
     grain: str | None = None
     habitat_axis: str | None = None
+    country: str | None = None
+    region: str | None = None
+    tier: str | None = None
+    tier_rationale: str | None = None
+    criteria: list[tuple[str, str, str]] = field(default_factory=list)
 
     extracted_sample_size: str | None = None
     methods_sentences: list[str] = field(default_factory=list)
@@ -298,6 +303,23 @@ def build_record(
     record.habitat_axis = _clean(curated.get("habitat_axis"))
     fallback_title = _clean(curated.get("title"))
 
+    assessment = curated.get("assessment") or {}
+    record.country = _clean(assessment.get("country"))
+    record.region = _clean(assessment.get("region"))
+
+    # The suitability scan is the authority on whether a study can be used.
+    # Running it here rather than restating its conclusions keeps the
+    # document from drifting out of step with the registry.
+    if curated:
+        from sieve.acquire.suitability import assess_candidate
+
+        verdict = assess_candidate(key, curated)
+        record.tier = verdict.tier
+        record.tier_rationale = verdict.rationale
+        record.criteria = [
+            (c.name, c.verdict, c.detail) for c in verdict.criteria
+        ]
+
     if offline:
         record.title = fallback_title
         record.problems.append("Offline: no citation metadata retrieved.")
@@ -449,10 +471,30 @@ def write_docx(
     run.italic = True
     run.font.size = Pt(9)
 
-    for index, record in enumerate(records, start=1):
-        document.add_heading(f"{index}. {record.title or record.key}", level=1)
+    _write_overview(document, records, Pt)
+
+    ordered = sorted(
+        records,
+        key=lambda r: (_TIER_ORDER.index(r.tier) if r.tier in _TIER_ORDER
+                       else len(_TIER_ORDER), r.key),
+    )
+
+    current_tier = object()
+    index = 0
+    for record in ordered:
+        if record.tier != current_tier:
+            current_tier = record.tier
+            document.add_heading(
+                _TIER_LABEL.get(record.tier, "Not assessed"), level=1
+            )
+        index += 1
+        document.add_heading(f"{index}. {record.title or record.key}", level=2)
 
         _labelled(document, "Reference", record.reference())
+
+        where = " / ".join(x for x in (record.country, record.region) if x)
+        if where:
+            _labelled(document, "Where", where)
 
         if record.status:
             verdict = record.status.replace("_", " ")
@@ -460,8 +502,23 @@ def write_docx(
                 verdict += f" (grain: {record.grain})"
             _labelled(document, "Screening verdict", verdict)
 
+        if record.tier_rationale:
+            _labelled(document, "Suitability", record.tier_rationale,
+                      warn=record.tier in {"unusable", "undetermined"})
+
         if record.habitat_axis:
             _labelled(document, "Habitat axis", record.habitat_axis)
+
+        if record.criteria:
+            document.add_heading("Criteria", level=3)
+            for name, verdict, detail in record.criteria:
+                para = document.add_paragraph(style="List Bullet")
+                label = para.add_run(f"{name} — {verdict}: ")
+                label.bold = True
+                body = para.add_run(detail)
+                if verdict != "pass":
+                    from docx.shared import RGBColor as _RGB
+                    body.font.color.rgb = _RGB(0x99, 0x33, 0x00)
 
         size_text, trusted = record.sample_size_line()
         _labelled(document, "Sample size", size_text, warn=not trusted)
@@ -490,6 +547,69 @@ def write_docx(
 
     document.save(str(out_path))
     return out_path
+
+
+#: Tier order and headings, mirroring sieve.acquire.suitability.
+_TIER_ORDER = ("tier1_primary", "tier1_pending_label", "tier2_aggregate",
+               "blocked", "undetermined", "unusable")
+
+_TIER_LABEL = {
+    "tier1_primary": "Tier 1 — usable for the primary contrast",
+    "tier1_pending_label": "Tier 1 but for one field — habitat label not published",
+    "tier2_aggregate": "Tier 2 — aggregate grain",
+    "blocked": "Blocked — not retrieved",
+    "undetermined": "Undetermined — a required fact is unrecorded",
+    "unusable": "Unusable",
+}
+
+
+def _write_overview(document, records: list[StudyRecord], Pt) -> None:
+    """A summary table: where the studies are from, and how they placed."""
+    located = [r for r in records if r.country]
+    china = sum(1 for r in located if r.country == "China")
+
+    document.add_heading("Overview", level=1)
+
+    if located:
+        share = china / len(located)
+        document.add_paragraph(
+            f"{len(records)} studies. Of the {len(located)} with a country "
+            f"recorded, {china} are from China ({share:.0%}) and "
+            f"{len(located) - china} from elsewhere. The concentration is a "
+            "property of the field rather than of this search: large "
+            "metatranscriptomic rodent surveys with a deposited "
+            "library-by-lineage matrix have overwhelmingly come from Chinese "
+            "groups, while the non-Chinese literature is mostly targeted "
+            "assays reported as prevalence."
+        )
+
+    counts: dict[str, int] = {}
+    for record in records:
+        counts[record.tier or "not assessed"] = counts.get(
+            record.tier or "not assessed", 0) + 1
+
+    table = document.add_table(rows=1, cols=2)
+    table.style = "Light Grid Accent 1"
+    header = table.rows[0].cells
+    header[0].text = "Placement"
+    header[1].text = "Studies"
+    for tier in _TIER_ORDER:
+        if tier not in counts:
+            continue
+        row = table.add_row().cells
+        row[0].text = _TIER_LABEL[tier]
+        row[1].text = str(counts[tier])
+
+    note = document.add_paragraph()
+    run = note.add_run(
+        "Placement comes from `sieve assess`, which applies seven criteria to "
+        "structured registry fields. A criterion that cannot be decided from "
+        "those fields is recorded as unknown and never read as a pass, so a "
+        "study is only called usable when every requirement is an explicit "
+        "yes."
+    )
+    run.italic = True
+    run.font.size = Pt(9)
 
 
 def _labelled(document, label: str, text: str, warn: bool = False) -> None:

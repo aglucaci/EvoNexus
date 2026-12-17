@@ -49,6 +49,23 @@ candidates:
   # -------------------------------------------------------------------------
   xin2025_guangdong:
     status: verified_suitable
+    assessment:
+      country: China
+      region: East Asia
+      unit: library
+      response: three_state
+      habitat_arms: []
+      host_overlap_species: 0
+      depth_source: published_column
+      lineages: 77
+      evidence: Measured from Supplementary Tables 2 and 4, 2026-12-17.
+      habitat_recoverable: true
+      habitat_recoverable_evidence: >-
+        The authors analysed habitat type as a variable and report
+        aggregate agricultural/residential counts in Table 1, so a
+        per-animal label exists upstream even though no published
+        file carries it. It is not recoverable by spatial join: both
+        arms were sampled at the same localities.
     sample_size: >-
       858 animals; 2,408 libraries, of which 1,168 are in the published matrix. Counted from Supplementary Tables 2 and 4.
     title: "Infectome of small mammals in Guangdong"
@@ -81,6 +98,20 @@ candidates:
   # -------------------------------------------------------------------------
   wuhan_shenzhen_megacities:
     status: suitable_after_repair
+    assessment:
+      country: China
+      region: East Asia
+      unit: library
+      response: three_state
+      habitat_arms:
+      - settlement
+      - greenspace
+      - industrial
+      - agricultural
+      host_overlap_species: 2
+      depth_source: published_column
+      lineages: 35
+      evidence: Measured from the figshare deposit after the documented repair.
     sample_size: >-
       1,072 animals in 68 pooled libraries, median pool 17. Counted from the deposit.
     title: >-
@@ -211,6 +242,19 @@ candidates:
 
   he2022_game_animals:
     status: verified_suitable
+    assessment:
+      country: China
+      region: East Asia
+      unit: library
+      response: three_state
+      habitat_arms:
+      - agricultural
+      - wild
+      host_overlap_species: 11
+      depth_source: sra_runinfo
+      lineages: 102
+      evidence: Measured from Tables S1 and S2; depth joined from PRJNA793740
+        and PRJNA795267.
     sample_size: >-
       1,941 animals in 239 pooled libraries; 18 species in five mammalian orders. Counted from Table S1, whose Order column holds six values, one of which (Laurasiatheria) is a superorder rather than an order; the paper's "five" is correct.
     grain: library
@@ -263,6 +307,15 @@ candidates:
 
   hainan_rattus:
     status: no_artifact
+    assessment:
+      country: China
+      region: East Asia
+      unit: none
+      response: none
+      habitat_arms: []
+      depth_source: none
+      lineages: 0
+      evidence: No processed table published.
     title: "Rattus norvegicus and R. tanezumi as hub hosts on Hainan Island"
     pmcid: PMC13649783
     nmdc_accession: NMDCN00091GU
@@ -274,6 +327,19 @@ candidates:
 
   guangzhou_rodent_shrew:
     status: verified_unsuitable
+    assessment:
+      country: China
+      region: East Asia
+      unit: habitat_stratum
+      response: three_state
+      habitat_arms:
+      - settlement
+      - unknown
+      host_overlap_species: 0
+      depth_source: published_column
+      lineages: 12
+      evidence: All 13 supplementary tables screened; a row is a location x species
+        group.
     sample_size: >-
       17 location x species groups in Table S2. Counted from mmc3.
     title: "Rodent- and shrew-borne viral diversity in Guangzhou"
@@ -317,6 +383,17 @@ candidates:
 
   suburban_city_rodents:
     status: verified_unsuitable
+    assessment:
+      country: China
+      region: East Asia
+      unit: none
+      response: none
+      habitat_arms:
+      - settlement
+      - agricultural
+      depth_source: none
+      lineages: 0
+      evidence: Seven supplementary sheets retrieved; every one is annotation.
     title: "Virome characterization of field-collected rodents in a suburban city"
     citation: "npj Biofilms Microbiomes (2025) s41522-025-00740-8"
     doi: "10.1038/s41522-025-00740-8"
@@ -339,6 +416,16 @@ candidates:
   # -------------------------------------------------------------------------
   urban_rat_review_2026:
     status: verified_suitable
+    assessment:
+      country: multiple
+      region: global
+      unit: study
+      response: denominator
+      habitat_arms:
+      - settlement
+      depth_source: not_applicable
+      lineages: 29
+      evidence: 145 country-study-virus rows tabulated from six in-body tables.
     sample_size: >-
       70 studies, tabulated as 145 country-study-virus rows; 40 of those report zero positives out of a stated denominator. Counted from the six in-body tables.
     title: "Viral pathogens in urban rats: a One Health systematic review"
@@ -373,6 +460,16 @@ candidates:
 
   helsinki_brown_rats:
     status: blocked
+    assessment:
+      country: Finland
+      region: Europe
+      unit: habitat_stratum
+      response: denominator
+      habitat_arms:
+      - settlement
+      depth_source: not_applicable
+      lineages: 2
+      evidence: From the abstract; tables not retrieved.
     sample_size: >-
       288 rats against a multi-pathogen panel. From the abstract; not retrieved.
     title: "Zoonotic pathogens and parasites in urban brown rats, Helsinki 2018-2023"
@@ -400,6 +497,18 @@ candidates:
   # -------------------------------------------------------------------------
   kane2024_yunnan:
     status: literature_only
+    assessment:
+      country: China
+      region: East Asia
+      unit: none
+      response: none
+      habitat_arms:
+      - settlement
+      - agricultural
+      host_overlap_species: 0
+      depth_source: none
+      lineages: 0
+      evidence: Two habitats, but no host species in both; fails G5.
     title: "Kane et al. 2024, Yunnan small mammals"
     urban_arm: true
     wild_arm: true
@@ -410,6 +519,16 @@ candidates:
 
   firth2014_nyc:
     status: literature_only
+    assessment:
+      country: United States
+      region: North America
+      unit: animal
+      response: denominator
+      habitat_arms:
+      - settlement
+      depth_source: none
+      lineages: 3
+      evidence: A genuine tested-and-absent PCR panel, but one habitat.
     title: "Firth et al. 2014, New York City Rattus norvegicus"
     doi: "10.1128/mBio.01933-14"
     pmcid: PMC4205793
@@ -423,6 +542,14 @@ candidates:
 
   virion_clover:
     status: literature_only
+    assessment:
+      country: multiple
+      region: global
+      unit: none
+      response: positives_only
+      habitat_arms: []
+      depth_source: none
+      evidence: Positives-only by schema, confirmed from the schema.
     title: "VIRION / CLOVER host-virus association databases"
     urban_arm: false
     wild_arm: false
@@ -433,6 +560,16 @@ candidates:
 
   btcn_virome:
     status: verified_unsuitable
+    assessment:
+      country: China
+      region: East Asia
+      unit: none
+      response: none
+      habitat_arms:
+      - wild
+      depth_source: none
+      lineages: 0
+      evidence: Three pool-level covariate tables; no detection cells.
     artifacts:
       - url: "https://api.figshare.com/v2/articles/24515056"
         name: Meta_data_for_ecological_modeling.zip
@@ -451,6 +588,17 @@ candidates:
   # -------------------------------------------------------------------------
   cambodia_rodent_interfaces:
     status: verified_suitable
+    assessment:
+      country: Cambodia
+      region: Southeast Asia
+      unit: habitat_stratum
+      response: denominator
+      habitat_arms:
+      - settlement
+      - agricultural
+      depth_source: not_applicable
+      lineages: 3
+      evidence: Table 1 of the preprint read 2026-12-18.
     sample_size: >-
       750 rodents across urban, semi-urban and rural interfaces over two seasons. Read from Table 1 of the preprint.
     grain: habitat_stratum
@@ -489,6 +637,18 @@ candidates:
 
   shandong_vector_surveillance:
     status: reachable
+    assessment:
+      country: China
+      region: East Asia
+      unit: habitat_stratum
+      response: denominator
+      habitat_arms:
+      - settlement
+      - agricultural
+      - industrial
+      depth_source: not_applicable
+      lineages: 1
+      evidence: From the abstract; Table 1 not yet extracted.
     sample_size: >-
       4,145 rodents from 593,563 trap-nights, 2012-2022; pathogen testing covers the 2020-2022 captures only. From the abstract; not verified against Table 1.
     grain: habitat_stratum
@@ -528,6 +688,17 @@ candidates:
 
   madagascar_thaiv:
     status: reachable
+    assessment:
+      country: Madagascar
+      region: Africa
+      unit: habitat_stratum
+      response: denominator
+      habitat_arms:
+      - settlement
+      host_overlap_species: 2
+      depth_source: not_applicable
+      lineages: 1
+      evidence: From the abstract; tables not retrieved.
     sample_size: >-
       1,022 rodents: 897 Rattus rattus and 125 Mus musculus. From the abstract; not retrieved.
     grain: habitat_stratum
@@ -547,3 +718,82 @@ candidates:
       peridomestic habitat, which is a within-settlement contrast rather than
       the settlement-versus-greenspace axis the model estimates. Lowest
       priority of the three; listed so the next survey does not re-find it.
+
+  # -------------------------------------------------------------------------
+  # Non-Chinese candidates, found 2026-12-18 by a survey that looked for a
+  # designed urban-versus-non-urban comparison rather than for rats.
+  # -------------------------------------------------------------------------
+  redfox_urban_rural:
+    status: verified_unsuitable
+    grain: library
+    sample_size: >-
+      10 pooled libraries (liver and faeces) from urban and rural foxes.
+      Counted from Table 1.
+    assessment:
+      country: Australia
+      region: Oceania
+      unit: library
+      response: positives_only
+      habitat_arms:
+        - settlement
+        - agricultural
+      depth_source: none
+      lineages: 20
+      evidence: >-
+        Both in-body tables read from PMC 2026-12-18.
+    title: "Red fox viromes in urban and rural landscapes"
+    citation: "Campbell SJ, et al. (2020) Virus Evol 6(2):veaa065"
+    doi: "10.1093/ve/veaa065"
+    pmcid: PMC7744383
+    habitat_axis: "urban vs rural land use, by design"
+    urban_arm: true
+    wild_arm: true
+    rejected_because: >-
+      The most instructive near-miss in the registry, and worth keeping for
+      that reason. The design is exactly right: foxes sampled across an
+      urban-rural gradient, one host species in both arms, so G5 would pass
+      on a single species. Table 1 even gives ten libraries with land use,
+      sample type, pool size and a yes/no for whether viral transcripts were
+      found.
+      It fails on the response. Table 2 is positives-only: one row per virus
+      discovered, carrying land use, contig length, relative abundance and
+      closest GenBank match. A virus absent from a library is simply not a
+      row, so for any given lineage there is no way to tell a library that
+      was negative from one that was never compared against it. Table 1's
+      yes/no is library-level, not lineage-level, so it cannot repair this.
+      Ten libraries would be thin regardless, but the response shape is what
+      rules it out, and no amount of extra sampling in the same format would
+      fix it.
+      Host is a carnivore rather than a rodent, which does not matter here:
+      the estimand is a habitat contrast over host species seen in both
+      arms, and nothing in the model requires Rattus.
+
+  berlin_urban_rats:
+    status: literature_only
+    assessment:
+      country: Germany
+      region: Europe
+      unit: library
+      response: positives_only
+      habitat_arms:
+        - settlement
+      depth_source: none
+      evidence: >-
+        From the abstract; the article is not open access and was not
+        retrieved.
+    title: >-
+      Metagenomic identification of novel enteric viruses in urban wild rats
+      and genome characterization of a group A rotavirus
+    citation: "Sachsenroder J, et al. (2014) J Gen Virol 95:2734-2747"
+    doi: "10.1099/vir.0.070029-0"
+    pmcid: PMC4811644
+    habitat_axis: "urban only"
+    urban_arm: true
+    wild_arm: false
+    rejected_because: >-
+      20 wild Norway rats from Berlin, intestinal contents, viral
+      metagenomics. Urban only, so there is no comparison arm, and the
+      reported output is a description of which virus families were found
+      rather than a library x lineage matrix. Not open access, so nothing
+      was retrieved. Listed to record that the European urban rat literature
+      was searched and what it holds, not as a candidate to chase.

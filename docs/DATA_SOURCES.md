@@ -635,3 +635,87 @@ fields.
 
 The script is [`scripts/sieve/acquire/bibliography.py`](../scripts/sieve/acquire/bibliography.py);
 Word output needs `python-docx`, and every other Sieve command runs without it.
+
+## The deeper screen: assessing a candidate, not just a file
+
+`sieve screen` asks one question about one file — does this table carry a
+three-state response? That is necessary and nowhere near sufficient. The
+Guangdong deposit passes it with 185,416 clean cells and contributes nothing,
+because it has no habitat label. `sieve assess` asks the rest of the
+questions:
+
+```bash
+sieve assess --out results/suitability_scan.md
+sieve assess --print-report          # the full written report
+```
+
+Seven criteria, applied to every candidate:
+
+| Criterion | Asks |
+|---|---|
+| retrieved | has the artifact actually been obtained and screened? |
+| three-state response | is tested-and-absent distinguishable from never-tested? |
+| library grain | is a row one library, or something coarser? |
+| two habitat arms | are there two categories to contrast? |
+| host overlap (G5) | does any host species appear in both arms? |
+| depth denominator | is per-library depth published or recoverable? |
+| lineage breadth | are there enough lineages for a lineage-level model? |
+
+**It reads structured fields, never the prose note.** Each candidate carries
+an `assessment:` block — unit, response shape, habitat arms, overlap count,
+depth source, lineage count, country — with a line recording how each was
+established. A note is written for a human reader and reads as confident
+whether or not the underlying fact was checked; a field is either filled or
+it is not.
+
+**An unknown is never a pass.** A criterion that cannot be decided returns
+`unknown`, names the field that would settle it, and blocks promotion to
+tier 1. This is the same discipline as the three-state response itself, moved
+up a level: an unmeasured thing is recorded as unmeasured rather than
+defaulted to the convenient value. The report ends with a list of exactly
+which fields are missing from which candidate, so filling them can only move
+a candidate up or confirm it down.
+
+### What the scan currently says
+
+Of 17 candidates: **2 tier 1**, **1 tier 1 pending a label**, **5 tier 2**,
+**1 blocked**, **8 unusable**.
+
+The one borderline call worth knowing about is `tier1_pending_label`. Xin
+2025 is right in every respect except that no published file carries a
+habitat label — but the authors analysed habitat as a variable and report
+aggregate counts in Table 1, so the label demonstrably exists upstream.
+Calling that "unusable" alongside a positives-only table would be wrong: one
+is an email away, the other cannot be fixed at all. The tier applies **only**
+where the registry records that evidence explicitly. Without it, an absent
+label is just an absent label.
+
+### Geography
+
+9 of 17 candidates are Chinese, 8 are not — Cambodia, Finland, Madagascar,
+the United States, Australia, Germany and two multi-country compilations.
+The concentration is a property of the field rather than of the search.
+Large metatranscriptomic rodent surveys that deposit a library-by-lineage
+matrix have overwhelmingly come from Chinese groups; the non-Chinese
+literature is mostly targeted assays reported as prevalence, which is why
+every non-Chinese candidate lands in tier 2 or below.
+
+**Both tier-1 datasets are Chinese, and that is a limitation of the analysis,
+not just of the search.** It belongs in the discussion rather than in a
+footnote: the primary estimate rests on rodents from two Chinese sampling
+programmes, and any claim about urbanisation and viral detection in general
+is an extrapolation beyond that.
+
+The most instructive non-Chinese entry is Campbell et al. 2020, red fox
+viromes across an Australian urban-rural gradient. Its design is exactly what
+this project wants — one host species in both arms, so the overlap gate
+passes on a single species, and a library table with land use and pool size.
+It fails anyway, because the virus table is one row per virus discovered. For
+a given lineage there is no way to tell a library that was negative from one
+that was never compared against it, and no amount of further sampling in that
+format would fix it. Host being a carnivore rather than a rodent is not the
+problem; the estimand is a habitat contrast over host species seen in both
+arms, and nothing in the model requires *Rattus*.
+
+The script is
+[`scripts/sieve/acquire/suitability.py`](../scripts/sieve/acquire/suitability.py).

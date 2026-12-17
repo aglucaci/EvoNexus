@@ -7,6 +7,47 @@ All notable changes to Sieve are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`sieve assess`** — scores every registered candidate against seven
+  explicit criteria (retrieved, three-state response, library grain, two
+  habitat arms, host overlap, depth denominator, lineage breadth) and places
+  it in a tier. It reads structured `assessment:` fields only, never the
+  prose note: a criterion that cannot be decided returns `unknown`, names the
+  field that would settle it, and is **never read as a pass**. Nothing
+  reaches tier 1 without an explicit yes on every blocking criterion.
+  Current placement of 17 candidates: 2 tier 1, 1 tier 1 pending a label,
+  5 tier 2, 1 blocked, 8 unusable.
+- A `tier1_pending_label` tier for a source that is right in every respect
+  except that its habitat label is unpublished — and only where the registry
+  records, with evidence, that the label exists upstream. Xin 2025 is the
+  only member. Without that declared evidence an absent label is simply an
+  absent label, and the candidate is unusable.
+- An `assessment:` block on all 17 candidates giving country, region, unit,
+  response shape, habitat arms, host overlap, depth source and lineage count,
+  each with a line saying how it was established.
+- Two non-Chinese candidates from a survey that looked for a designed
+  urban-versus-non-urban comparison rather than for rats:
+  **Campbell et al. 2020** (*Virus Evol* 6(2):veaa065), red fox viromes
+  across an Australian urban-rural gradient, and **Sachsenroder et al. 2014**
+  (*J Gen Virol* 95:2734-2747), Berlin urban rats. Both
+  positives-only, both recorded as such.
+  The red fox study is the registry's most instructive near-miss: the design
+  is exactly right, one host species sits in both arms so G5 would pass on a
+  single species, and Table 1 even gives ten libraries with land use and pool
+  size. Table 2 is still one row per virus discovered, so for any given
+  lineage a negative library is indistinguishable from an uncompared one.
+- The Word study list now groups by suitability tier, states where each study
+  is from, and prints the per-criterion verdicts. It calls `sieve assess`
+  rather than restating its conclusions, so the document cannot drift out of
+  step with the registry.
+
+### Fixed
+- The overlap criterion treated an *unrecorded* habitat as proof that there
+  were no arms to overlap, so a candidate with no `assessment:` block at all
+  came out `unusable` rather than `undetermined` — ignorance reported as a
+  finding, which is the one inference this module exists to refuse. Caught by
+  a test, not by inspection.
+
+### Added
 - **`sieve build-he`** — canonical tables from the He et al. 2022 deposit,
   and the dataset is registered in `harmonize/available.py` so
   `sieve harmonize-available` discovers it. Verified against the real
