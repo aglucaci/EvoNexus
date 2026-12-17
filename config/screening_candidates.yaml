@@ -8,6 +8,12 @@
 # Status values:
 #   verified_suitable    retrieved and screened; carries a three-state response
 #   verified_unsuitable  retrieved and screened; does not
+#   suitable_after_repair
+#                        the published table alone does not carry a three-state
+#                        response, but a reconstruction restores it and the
+#                        reconstruction is justified by a citable statement in
+#                        the paper, not by inference from the table. The note
+#                        must quote that statement and state the repair.
 #   unsuitable_as_retrieved
 #                        what was retrieved is unsuitable, but part of the
 #                        deposit could not be retrieved and could change the
@@ -61,7 +67,7 @@ candidates:
   # Best remaining candidates
   # -------------------------------------------------------------------------
   wuhan_shenzhen_megacities:
-    status: verified_unsuitable
+    status: suitable_after_repair
     title: "Urbanization-driven divergence in rodent viromes in Chinese megacities"
     citation: "Communications Biology (2026) s42003-026-10711-0"
     pmcid: PMC13428746
@@ -109,17 +115,37 @@ candidates:
       therefore selected on the response the model estimates, so the zeros are
       conditional on the outcome even though each one is individually real.
 
-      This may be repairable, and the repair is checkable rather than
-      assumed. Supplementary data 2 lists all 68 libraries with their depth,
-      and Supplementary data 3 shows the same 56 as the only ones with viral
-      contigs. If the authors ran one screen across all 68 and simply omitted
-      empty rows when tabulating, the 12 are true all-zero rows and the matrix
-      reconstructs to 68 x 35. If they were excluded for any other reason —
-      QC, depth, contamination — they are unassessable and must not be filled
-      with zeros. Resolve against the paper's methods before relying on it;
-      do not infer it from the table.
+      The repair is settled by the paper, not inferred from the table. The
+      Results state: "Among the 68 libraries analyzed, 56 libraries contained
+      vertebrate-associated viruses", and add that "No vertebrate-associated
+      viruses were detected in any libraries derived from Rattus nitidus" —
+      an explicit tested-and-absent claim. The Methods describe the pipeline
+      as run "For each library" and state that "No rarefaction or subsampling
+      was performed ... to equalize sequencing depth across different
+      libraries", so no library was dropped for depth, and no exclusion rule
+      of any kind is described. The 12 missing libraries are therefore true
+      all-zero rows, and OTUtable.xlsx reconstructs to 68 x 35 by adding them
+      as zeros. Named in `missing_rows` below; do not re-derive them.
+
+      The zeros carry a detection floor, which is a feature rather than a
+      defect: cells are RPM, the smallest non-zero value is 1.34, 129 cells
+      are non-zero (matching the 129 viral contigs reported), and the Methods
+      set the floor at RPM < 1. A zero means "below 1 read per million
+      non-rRNA reads", and per-library depth is published, so the floor is
+      quantifiable per library rather than unknown.
 
       Still pooled: 1,073 animals into 68 libraries, median pool size 17.
+      Note the paper says 1,072 animals while Supplementary data 1 has 1,073
+      rows; reconcile before quoting either.
+    repair:
+      target: "Additional processed data/OTUtable.xlsx"
+      action: "add the libraries below as all-zero rows, giving 68 x 35"
+      justified_by: >-
+        Xiang et al. 2026, Results: "Among the 68 libraries analyzed, 56
+        libraries contained vertebrate-associated viruses."
+      missing_rows:
+        [SZ-Rn-02, SZ-Rn-07, SZ-Rn-08, SZ-Rt-10, WH-Mm-36, WH-Rn-11,
+         WH-Rni-41, WH-Rt-08, WH-Rt-09, WH-Rt-40, WH-Rt-43, Wh-Rni-37]
 
   he2022_game_animals:
     status: blocked

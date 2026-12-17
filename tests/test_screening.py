@@ -255,10 +255,18 @@ def test_shipped_registry_is_well_formed():
     from sieve.core.config import load_config
     cfg = load_config("screening_candidates")
     known = {"verified_suitable", "verified_unsuitable", "unsuitable_as_retrieved",
-             "reachable", "blocked", "no_artifact", "literature_only"}
+             "suitable_after_repair", "reachable", "blocked", "no_artifact",
+             "literature_only"}
     for name, spec in cfg["candidates"].items():
         assert spec.get("status") in known, f"{name}: {spec.get('status')}"
         assert spec.get("title"), f"{name} has no title"
+        if spec["status"] == "suitable_after_repair":
+            # A repair that is not written down is a repair nobody can redo,
+            # and one that is not sourced is a guess wearing a verdict.
+            repair = spec.get("repair")
+            assert repair, f"{name} claims a repair but records none"
+            for field in ("target", "action", "justified_by"):
+                assert repair.get(field), f"{name}: repair has no {field}"
         if spec["status"] in {"reachable", "verified_suitable"}:
             continue
         assert spec.get("rejected_because") or spec.get("note"), \

@@ -429,8 +429,11 @@ def screen_report_markdown(results: list[ScreenResult]) -> str:
 #: the deposit could not be retrieved: leaving it out would make a status whose
 #: whole purpose is "try again when the tooling allows" the one status the scan
 #: refuses to retry.
+#: `suitable_after_repair` is likewise fetchable: the screener will still call
+#: the published file unsuitable, which is correct — the suitability lives in
+#: the repair recorded beside it, not in the file as deposited.
 _FETCHABLE = {"reachable", "verified_suitable", "verified_unsuitable",
-              "unsuitable_as_retrieved"}
+              "unsuitable_as_retrieved", "suitable_after_repair"}
 
 
 class ArchiveError(RuntimeError):

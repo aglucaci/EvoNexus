@@ -149,7 +149,8 @@ made:
   response. The screener catches this without needing the library list — in a
   sparse matrix, no row and no column being entirely zero is the signature. A
   real screened panel leaves some samples with nothing in them; Xin et al.'s
-  has 89 of 653.
+  has 89 of 653. (The file is unusable *as deposited*; the paper's own text
+  repairs it — see below.)
 - **A low zero rate is `undetermined`, not `suitable`.** A matrix filtered to
   lineages that appeared somewhere has zeros that look explicit but are
   conditioned on detection elsewhere. The screener refuses to guess, because a
@@ -165,6 +166,42 @@ by screening every listed lineage in every listed sample at adequate depth is
 a question for the source paper's methods, and then for the QC gates.
 
 ## Candidate datasets
+
+### Xiang et al. 2026, Wuhan/Shenzhen — suitable after a documented repair
+
+*Communications Biology* 9:1030, DOI 10.1038/s42003-026-10711-0. 1,073 rodents
+pooled into 68 libraries across two megacities, with per-animal habitat on
+eight levels (Urban_residential 511 … Field 24, Shrub 2), per-library depth and
+per-library pool size. Two host species appear in both the residential and the
+non-residential arms (*R. norvegicus* 694/179, *R. tanezumi* 145/35), so it
+clears gate G5, which Kane et al. 2024 fails.
+
+`OTUtable.xlsx` — in the Figshare RAR only, not in the Springer supplement —
+is 56 × 35 at 93.4% explicit zeros, and as deposited its rows are exactly the
+56 libraries that had a detection. The paper closes the gap itself:
+
+> "Among the 68 libraries analyzed, 56 libraries contained
+> vertebrate-associated viruses."
+
+and, separately, that no vertebrate-associated viruses were detected in any
+*Rattus nitidus* library — a tested-and-absent claim in the authors' own words.
+The Methods run the pipeline "for each library" and state that no rarefaction
+or subsampling was performed to equalize depth; no exclusion rule is described
+anywhere. The 12 libraries absent from the table are therefore true all-zero
+rows, and the matrix reconstructs to 68 × 35. The 12 names and the citation
+justifying the repair are recorded under `repair:` in
+`config/screening_candidates.yaml`, so the reconstruction is reproducible and
+attributable rather than re-derived by whoever next opens the file.
+
+The zeros carry a floor rather than an unknown: cells are RPM, the smallest
+non-zero value is 1.34, and the Methods set the presentation floor at RPM < 1.
+A zero means "below one read per million non-rRNA reads" at a depth the deposit
+publishes, which is exactly the kind of quantifiable floor the `unassessable`
+state exists to distinguish from a missing cell.
+
+Two things to settle before use: the libraries are **pooled** (median 17
+animals), so library-level detections are not animal-level detections; and the
+paper says 1,072 animals while Supplementary data 1 carries 1,073 rows.
 
 ### He et al. 2022 — not enabled
 

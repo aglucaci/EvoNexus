@@ -45,8 +45,19 @@ All notable changes to Sieve are recorded here. The format follows
   in both, per-library depth and pool size — and `OTUtable.xlsx` is a real
   detection matrix, 56 x 35 at 93.4% explicit zeros. It is still unusable: its
   56 rows are exactly the 56 libraries that had at least one detection, so the
-  row set is selected on the response. Possibly repairable; the registry
-  records the check that would settle it.
+  row set is selected on the response.
+- **The Wuhan/Shenzhen repair is settled, and the dataset is usable.** The
+  paper's Results state that "Among the 68 libraries analyzed, 56 libraries
+  contained vertebrate-associated viruses"; the Methods run the pipeline for
+  each library, perform no rarefaction or subsampling to equalize depth, and
+  describe no exclusion rule. The 12 libraries missing from `OTUtable.xlsx`
+  are therefore true all-zero rows and the matrix reconstructs to 68 x 35.
+  New registry status `suitable_after_repair`, with a `repair:` block naming
+  the target file, the action, the 12 library IDs and the sentence that
+  justifies them — a reconstruction that is reproducible and attributable
+  rather than re-derived by hand each time. A test refuses the status unless
+  all three fields are present. The screener still calls the deposited file
+  unsuitable, which is correct: the suitability is in the repair, not the file.
 - The screener now detects selection on the outcome. In a sparse matrix, no
   row and no column being entirely zero means the samples were probably chosen
   for having a hit. Caught the case above, which a zero-rate test alone passed
