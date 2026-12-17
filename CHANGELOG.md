@@ -40,6 +40,17 @@ All notable changes to Sieve are recorded here. The format follows
   tracked revision remains in history.
 
 ### Added
+- **Constraint-2 screener** (`sieve screen`, `sieve scan`). Answers one
+  question mechanically: does a candidate table distinguish a tested-and-absent
+  cell from a never-tested one? Reports layout, explicit-zero fraction and
+  which covariates are present, and refuses to guess when a low zero rate
+  suggests a filtered subset rather than a full matrix. `sieve scan` drives it
+  across `config/screening_candidates.yaml`, keeping each deposit in its own
+  directory with a checksum, and screens a known-suitable and known-unsuitable
+  control on every run so a regression in the screener is visible.
+  It reproduces the BtCN-Virome finding without being told the answer.
+- `config/screening_candidates.yaml`: the urban rodent dataset survey, with
+  the reason each candidate was accepted or rejected recorded next to it.
 - **A3 feasibility audit** (`scripts/sieve/evolution/audit.py`). A prespecified
   Path A / Path B rule evaluated *before* any selection test, so that the
   decision to run selection analyses is not made after seeing their results.

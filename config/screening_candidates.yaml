@@ -1,0 +1,182 @@
+# Sieve — candidate datasets to screen for the three-state detection requirement.
+#
+# `sieve scan --config config/screening_candidates.yaml --out <dir>` retrieves
+# each reachable artifact into its own directory, screens it with
+# `sieve.acquire.screen`, and writes one report. Re-running it reproduces the
+# dataset survey rather than relying on anyone's memory of what was checked.
+#
+# Status values:
+#   verified_suitable    retrieved and screened; carries a three-state response
+#   verified_unsuitable  retrieved and screened; does not
+#   reachable            an artifact URL that resolves, not yet screened
+#   blocked              the host refuses automated retrieval (bot detection)
+#   no_artifact          no processed table is published; reads only
+#   literature_only      relevant study, nothing to screen
+#
+# A `blocked` entry is not a dead end. The file can be downloaded by hand into
+# the scan directory, and `sieve screen <path>` will assess it exactly as the
+# scan would have. Bot-detection pages are never worked around.
+
+schema_version: 1
+
+# Controls. Every scan screens these first: if the known-suitable dataset stops
+# screening as suitable, or the known-unsuitable one starts, the screener has
+# regressed and the rest of the run cannot be trusted.
+controls:
+  positive:
+    name: xin2025_matrix
+    expect: suitable
+    note: "76 x 653, 97.7% explicit zeros. Verified 2026-12-17."
+  negative:
+    name: btcn_virome_metadata
+    expect: unsuitable
+    note: "Pool-level climate covariates; no detection cells. Verified 2026-12-17."
+
+candidates:
+
+  # -------------------------------------------------------------------------
+  # In use
+  # -------------------------------------------------------------------------
+  xin2025_guangdong:
+    status: verified_suitable
+    title: "Infectome of small mammals in Guangdong"
+    citation: "Xin G, et al. (2025) Nat Commun 16:11299"
+    doi: "10.1038/s41467-025-66462-9"
+    habitat_axis: "residential vs agricultural"
+    urban_arm: true
+    wild_arm: false
+    artifacts:
+      - url: "https://raw.githubusercontent.com/XinGY29/Infectome-Analysis-of-Small-Mammals-in-Southern-China/7510dc3f3cb1d0bd1df36355c2659af47e39cc73/data/fig2_RPM_Table.csv"
+        name: fig2_RPM_Table.csv
+        approx_bytes: 500000
+    note: >-
+      The current primary dataset. Both arms are human-modified land, so the
+      contrast is a human-modification gradient and not settlement vs wild.
+
+  # -------------------------------------------------------------------------
+  # Best remaining candidates
+  # -------------------------------------------------------------------------
+  wuhan_shenzhen_megacities:
+    status: reachable
+    title: "Urbanization-driven divergence in rodent viromes in Chinese megacities"
+    citation: "Communications Biology (2026) s42003-026-10711-0"
+    pmcid: PMC13428746
+    figshare_doi: "10.6084/m9.figshare.32902577"
+    gsa_accession: CRA027291
+    habitat_axis: "urban gradient across Wuhan and Shenzhen"
+    urban_arm: true
+    wild_arm: unknown
+    artifacts:
+      - url: "https://ndownloader.figshare.com/files/66416057"
+        name: Data_Commsbio260708.rar
+        approx_bytes: 12748552
+        note: "RAR archive; needs 7z to expand. Figshare declares no licence."
+      - url: "https://pmc.ncbi.nlm.nih.gov/articles/instance/13428746/bin/42003_2026_10711_MOESM3_ESM.xlsx"
+        name: supplementary_data_1.xlsx
+        note: "PMC serves a reCAPTCHA interstitial; expect this to be blocked."
+    note: >-
+      1,072 rodents, 81.4% Rattus norvegicus, across two megacities. The most
+      promising untested candidate: it is explicitly an urbanization-gradient
+      design, which is the axis BtCN-Virome was meant to supply. Whether it
+      carries a zero-inclusive matrix is exactly what the scan must determine.
+
+  he2022_game_animals:
+    status: blocked
+    title: "Virome characterization of game animals in China"
+    citation: "He W-T, et al. (2022) Cell 185:1117-1129.e8"
+    doi: "10.1016/j.cell.2022.02.014"
+    pmcid: PMC9942426
+    habitat_axis: "farmed vs wild"
+    urban_arm: false
+    wild_arm: true
+    artifacts:
+      - url: "https://pmc.ncbi.nlm.nih.gov/articles/instance/9942426/bin/NIHMS1870015-supplement-Table_S2.xlsx"
+        name: TableS2.xlsx
+        approx_bytes: 79000
+    note: >-
+      239 pooled libraries. Table S2 is described as RPM per viral species per
+      library, which would make it the pooled counterpart to Xin et al.'s
+      unpooled design. PMC serves a reCAPTCHA challenge on the download
+      endpoint and Europe PMC reports the record as not open access, so it was
+      not retrieved. Download it by hand and run `sieve screen` on it.
+
+  hainan_rattus:
+    status: no_artifact
+    title: "Rattus norvegicus and R. tanezumi as hub hosts on Hainan Island"
+    pmcid: PMC13649783
+    nmdc_accession: NMDCN00091GU
+    urban_arm: unknown
+    wild_arm: true
+    note: >-
+      Reads deposited at the National Microbiology Data Center, which Sieve has
+      no handler for. No processed detection table located.
+
+  guangzhou_rodent_shrew:
+    status: reachable
+    title: "Rodent- and shrew-borne viral diversity in Guangzhou"
+    pmcid: PMC13007306
+    urban_arm: true
+    wild_arm: false
+    note: >-
+      Same province and overlapping host set as Xin et al., so it is a possible
+      replication cohort rather than a comparison arm. Supplementary tables not
+      yet enumerated.
+
+  suburban_city_rodents:
+    status: reachable
+    title: "Virome characterization of field-collected rodents in a suburban city"
+    citation: "npj Biofilms Microbiomes (2025) s41522-025-00740-8"
+    urban_arm: true
+    wild_arm: unknown
+    note: "Per-library SRA IDs are published; detection table not yet located."
+
+  # -------------------------------------------------------------------------
+  # Assessed and rejected — kept so the reasoning is not repeated
+  # -------------------------------------------------------------------------
+  kane2024_yunnan:
+    status: literature_only
+    title: "Kane et al. 2024, Yunnan small mammals"
+    urban_arm: true
+    wild_arm: true
+    rejected_because: >-
+      Two habitats, but no host species observed in both, which fails the
+      overlap requirement enforced by QC gate G5. The paired estimand is not
+      estimable without species present on both sides.
+
+  firth2014_nyc:
+    status: literature_only
+    title: "Firth et al. 2014, New York City Rattus norvegicus"
+    doi: "10.1128/mBio.01933-14"
+    pmcid: PMC4205793
+    urban_arm: true
+    wild_arm: false
+    rejected_because: >-
+      Urban only, so there is no contrast arm. Its Table S1 is a PCR screening
+      panel for 18 bacterial and 2 protozoan pathogens — a genuine
+      tested-and-absent record, but for bacteria rather than viral lineages,
+      and from a single habitat.
+
+  virion_clover:
+    status: literature_only
+    title: "VIRION / CLOVER host-virus association databases"
+    urban_arm: false
+    wild_arm: false
+    rejected_because: >-
+      Positives-only by schema: an association is recorded when observed and
+      absent otherwise. Confirmed from the schema, not inferred. Useful for
+      host-range priors, never for negatives.
+
+  btcn_virome:
+    status: verified_unsuitable
+    artifacts:
+      - url: "https://api.figshare.com/v2/articles/24515056"
+        name: Meta_data_for_ecological_modeling.zip
+        approx_bytes: 8014
+    title: "BtCN-Virome (Yan et al. 2025)"
+    doi: "10.6084/m9.figshare.24515056"
+    urban_arm: false
+    wild_arm: true
+    rejected_because: >-
+      Retrieved and screened 2026-12-17. The ecological deposit is three
+      pool-level covariate tables with one aggregate viral count; no detection
+      cells at any granularity. Serves as the scan's negative control.

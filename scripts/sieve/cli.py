@@ -170,6 +170,82 @@ def cmd_schema(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_screen(args) -> int:
+    """Screen candidate dataset files for the three-state detection requirement."""
+    import json as _json
+
+    from sieve.acquire.screen import screen_path, screen_report_markdown
+
+    results: list = []
+    for target in args.paths:
+        results.extend(screen_path(target, sheet=args.sheet))
+    if not results:
+        print("[sieve] nothing to screen")
+        return 1
+
+    for r in results:
+        zf = "n/a" if r.zero_fraction is None else f"{r.zero_fraction:.1%}"
+        name = r.path.split("/")[-1]
+        print(f"  {r.verdict:<13} {r.layout:<16} {r.n_rows:>6}x{r.n_cols:<6} "
+              f"zeros={zf:<8} {name}")
+
+    if args.out:
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "screening.md").write_text(screen_report_markdown(results), encoding="utf-8")
+        (out / "screening.json").write_text(
+            _json.dumps([r.to_dict() for r in results], indent=2), encoding="utf-8"
+        )
+        print(f"[sieve] wrote {out / 'screening.md'}")
+
+    # A non-zero exit when nothing is usable, so the command can gate a script.
+    return 0 if any(r.verdict == "suitable" for r in results) else 2
+
+
+def cmd_scan(args) -> int:
+    """Retrieve and screen every candidate dataset in the screening registry."""
+    import json as _json
+
+    from sieve.acquire import sources
+    from sieve.acquire.screen import scan_candidates, scan_report_markdown
+    from sieve.core.config import load_config
+
+    cfg = load_config("screening_candidates")
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    client = None
+    if not args.offline:
+        client = sources.HttpClient(
+            user_agent="Sieve/0.1 (reproducible research pipeline)",
+            offline=False,
+        )
+
+    summary = scan_candidates(
+        cfg, out, client=client,
+        only=args.only.split(",") if args.only else None,
+        offline=args.offline,
+    )
+
+    for name, e in summary["candidates"].items():
+        verdicts = ", ".join(e.get("verdicts", [])) or "-"
+        print(f"  {e.get('status'):<22} {name:<28} {verdicts}")
+
+    (out / "scan.md").write_text(scan_report_markdown(summary, cfg), encoding="utf-8")
+    (out / "scan.json").write_text(
+        _json.dumps(
+            {"candidates": summary["candidates"],
+             "results": [r.to_dict() for r in summary["results"]],
+             "n_screened": summary["n_screened"],
+             "n_suitable": summary["n_suitable"]},
+            indent=2, default=str),
+        encoding="utf-8",
+    )
+    print(f"[sieve] {summary['n_suitable']} suitable of {summary['n_screened']} "
+          f"tables screened; wrote {out / 'scan.md'}")
+    return 0
+
+
 def cmd_engines(args: argparse.Namespace) -> int:
     from sieve.bayesian.fit import available_engines
     from sieve.core.provenance import record_environment
@@ -299,6 +375,22 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("schema", help="print or render the canonical data dictionary")
     p.add_argument("--markdown", default=None, help="write Markdown to this path")
     p.set_defaults(func=cmd_schema)
+
+    p = sub.add_parser("screen",
+                       help="screen candidate dataset files for the three-state requirement")
+    p.add_argument("paths", nargs="+", help="files or directories to screen")
+    p.add_argument("--sheet", default=None,
+                   help="workbook sheet name or index; default screens every sheet")
+    p.add_argument("--out", default=None, help="directory for screening.md and screening.json")
+    p.set_defaults(func=cmd_screen)
+
+    p = sub.add_parser("scan",
+                       help="retrieve and screen the candidate datasets in the registry")
+    p.add_argument("--out", default="results/scan", help="output directory")
+    p.add_argument("--only", default=None, help="comma-separated candidate names")
+    p.add_argument("--offline", action="store_true",
+                   help="screen what is already downloaded; fetch nothing")
+    p.set_defaults(func=cmd_scan)
 
     p = sub.add_parser("engines", help="report the available samplers and environment")
     p.set_defaults(func=cmd_engines)

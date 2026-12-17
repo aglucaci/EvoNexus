@@ -110,7 +110,56 @@ A branch name is not a reproducible identifier. `datasets.yaml` pins
 manifest, and it warns if `ref` is left as `HEAD`, `main` or `master`.
 Subdirectories are listed but never descended into silently.
 
-## Candidate secondary dataset — not enabled
+## Screening a candidate dataset
+
+The decision that governs this project is not which dataset is largest but
+which can supply a **three-state** response: detected, tested-and-absent,
+never-tested. Most published virome supplements report positives only, and a
+positives-only table is not a smaller version of what Sieve needs — the cells
+it omits are exactly the ones carrying the information about absence.
+
+That check is a script, not a judgement call:
+
+```bash
+sieve screen path/to/table.xlsx --out results/screen
+sieve scan --out results/scan          # the whole registry
+```
+
+`sieve screen` reports, per file, whether it is a wide detection matrix, a
+long detections table or annotation; what fraction of its cells are explicit
+zeros; and which of depth, habitat and host species it carries. `sieve scan`
+drives the same screener across every candidate in
+[`config/screening_candidates.yaml`](../config/screening_candidates.yaml),
+keeping each deposit in its own directory and recording a checksum.
+
+Two details are worth knowing, because both were mistakes the first version
+made:
+
+- **Many numeric columns is not a detection matrix.** BtCN-Virome's
+  `intestine.txt` has 21 numeric columns of climate and land-cover values. A
+  "mostly numeric columns" rule calls that a matrix, runs the zero-rate test
+  on land-cover proportions and returns a confident, meaningless verdict. The
+  screener instead asks what the column *names* are: a matrix is indexed by
+  samples, whose identifiers share a naming skeleton (`M2112DBH01`,
+  `M2112DBH02`, …), while covariates carry distinct semantic names (`hurs10`,
+  `pet10`, `sfcwind10`, …).
+- **A low zero rate is `undetermined`, not `suitable`.** A matrix filtered to
+  lineages that appeared somewhere has zeros that look explicit but are
+  conditioned on detection elsewhere. The screener refuses to guess, because a
+  false `suitable` sends a study down a path that collapses months later while
+  a false `undetermined` costs one manual look.
+
+Every scan screens a known-suitable and a known-unsuitable control. If either
+stops behaving as recorded, the screener has regressed and the rest of the run
+is not to be trusted.
+
+A `suitable` verdict is about **shape only**. Whether the zeros were produced
+by screening every listed lineage in every listed sample at adequate depth is
+a question for the source paper's methods, and then for the QC gates.
+
+## Candidate datasets
+
+### He et al. 2022 — not enabled
 
 He et al. 2022 (*Cell*, DOI 10.1016/j.cell.2022.02.014) reports 239 **pooled**
 libraries, with Table S2 described as RPM per viral species per library. If
