@@ -199,9 +199,57 @@ A zero means "below one read per million non-rRNA reads" at a depth the deposit
 publishes, which is exactly the kind of quantifiable floor the `unassessable`
 state exists to distinguish from a missing cell.
 
-Two things to settle before use: the libraries are **pooled** (median 17
-animals), so library-level detections are not animal-level detections; and the
-paper says 1,072 animals while Supplementary data 1 carries 1,073 rows.
+The binding constraint is not the repair but the **pooling key**. Libraries
+were pooled by species × geographic origin × year; habitat was never a pooling
+key. 23 of the 68 libraries therefore mix habitat types, covering 413 of the
+1,072 animals, and for those the exposure is undefined at the unit the
+detections live on. Restricting to libraries pure on a residential /
+non-residential split leaves **46 libraries over 683 animals**, still clearing
+G5 (*R. norvegicus* 22/11, *R. tanezumi* 7/4). Any primary analysis here is a
+46 × 35 pooled design.
+
+(The apparent 1,073rd animal is a footnote row in Supplementary data 1. The
+paper's 1,072 is correct.)
+
+### Which dataset should be primary
+
+Measured 2026-12-17 from both deposits. The two candidates fail in opposite
+places, and neither failure is fixable by analysis:
+
+| | Xin et al. 2025 (Guangdong) | Xiang et al. 2026 (Wuhan/Shenzhen) |
+|---|---|---|
+| Unit of observation | **unpooled** tissue library | pooled, median 17 animals |
+| Best matrix | Suppl. Table 4: 76 × 1,168 libraries, 98.35% zeros, 197 all-zero columns | OTUtable: 56 × 35, repairs to 68 × 35, 94.6% zeros |
+| Assessable / total libraries | 1,168 of 2,408 | 68 of 68 |
+| Per-library depth | four read counts per library | one (non-rRNA reads) |
+| **Habitat label** | **not published at any level** | per animal, 8 levels |
+| Usable for the primary contrast | **no** | yes, on 46 of 68 libraries |
+| What the contrast would mean | farmhouse vs adjacent farmland | urban residential vs park / industry / field |
+
+Xin has the right unit and no exposure variable. Xiang has the right exposure
+and the wrong unit.
+
+Xin's habitat is not merely absent from the deposit — it is **unrecoverable
+from it**. The design placed 200 cages in each habitat at the *same*
+localities: "2–3 cages at the corners of farmers' homes" versus "2–5 cages …
+in brushwood or gullies of agricultural areas". Both arms share one
+coordinate, 693 animals sit on 81 distinct coordinate pairs (up to 48 animals
+on one), and the only published habitat information is Table 1's aggregate
+agricultural/residential counts per region × season × species. No spatial join
+can reconstruct a per-animal label, so this is a question for the authors, not
+for a land-cover raster.
+
+Two findings here stand on their own, whichever dataset is chosen:
+
+- Xin's Supplementary Table 4 is keyed by **library**, which is the modelling
+  unit, and is larger than the `fig2_RPM_Table.csv` currently configured
+  (1,168 libraries vs 653 animals). Supplementary Table 2 publishes
+  per-library depth directly, so SRA RunInfo is not needed for it.
+- Its 1,240 absent libraries are `unassessable`, not negative. The exclusion
+  rule is stated nowhere, is not a depth cut (retained and excluded libraries
+  have overlapping depth distributions) and is not selection on the outcome
+  (197 retained libraries are all-zero). This is exactly the case the
+  three-state response exists for.
 
 ### He et al. 2022 — not enabled
 

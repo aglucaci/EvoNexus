@@ -134,9 +134,20 @@ candidates:
       non-rRNA reads", and per-library depth is published, so the floor is
       quantifiable per library rather than unknown.
 
-      Still pooled: 1,073 animals into 68 libraries, median pool size 17.
-      Note the paper says 1,072 animals while Supplementary data 1 has 1,073
-      rows; reconcile before quoting either.
+      Still pooled: 1,072 animals into 68 libraries, median pool size 17.
+      (The 1,073rd row of Supplementary data 1 is a footnote, not an animal.
+      The paper's 1,072 is right.)
+
+      THE POOLS ARE NOT HABITAT-PURE, and this is the binding constraint.
+      Pooling was by species x geographic origin x year, so habitat was never
+      a pooling key: 23 of the 68 libraries mix habitat types, covering 413 of
+      the 1,072 animals. Detections are at library level and habitat is at
+      animal level, so for those 23 the exposure is undefined at the unit of
+      observation and no weighting fixes it. Restricting to libraries pure on
+      a residential / non-residential split leaves 46 libraries over 683
+      animals, which still clears G5 (R. norvegicus 22 residential / 11 not,
+      R. tanezumi 7 / 4). Any use of this dataset for the primary estimand is
+      a 46 x 35 pooled design, not a 68 x 35 one.
     repair:
       target: "Additional processed data/OTUtable.xlsx"
       action: "add the libraries below as all-zero rows, giving 68 x 35"

@@ -64,15 +64,45 @@ sources:
       # 77 rows x 654 columns = 76 pathogens x 653 individuals,
       # 48,464 of 49,628 cells explicit zeros.
       detection_matrix_with_zeros: true
-      per_library_depth: false        # recoverable from SRA RunInfo, not here
+      per_library_depth: false        # not in this repo; see the note below
       host_species_per_library: true
-      habitat_label: unknown          # site-level in the paper; per-animal unconfirmed
+      habitat_label: absent           # resolved 2026-12-17 — not published at all
     notes: >-
-      The matrix is keyed by individual animal, not by the 2,408 tissue
-      libraries. Mapping individuals to libraries, and joining per-run depth
-      from SRA RunInfo, is harmonization work — not something the inventory
-      may assume. The matrix covers 653 of 858 reported animals; the exclusion
-      rule is undetermined and must be resolved before modelling.
+      This repo is NOT the best copy of this dataset. Resolved 2026-12-17
+      against the article's own supplementary files, which Springer serves
+      openly at
+      static-content.springer.com/esm/art%3A10.1038%2Fs41467-025-66462-9/MediaObjects/41467_2025_66462_MOESM{3..7}_ESM.xlsx:
+
+        * MOESM6 (Supplementary Table 4) is the same 76 pathogens keyed by
+          LIBRARY, not by animal: 76 x 1,168 in RPM, 98.35% explicit zeros,
+          197 all-zero columns. It is strictly better than fig2_RPM_Table.csv
+          here (76 x 653 animals), because the model's unit is the library.
+        * MOESM4 (Supplementary Table 2) carries all 2,408 libraries with
+          animal ID, tissue, and FOUR depth columns (raw, post-QC, post-rRNA,
+          post-host). Per-library depth therefore does not need SRA RunInfo.
+        * MOESM3 (Supplementary Table 1) is per-animal: ID, coordinates,
+          season, region, host. No habitat column.
+
+      Coverage: the matrix holds 1,168 of 2,408 libraries, from 653 of 858
+      animals, with 287 animals contributing one tissue, 217 two and 149
+      three. The exclusion rule is stated nowhere and is not a depth cut
+      (the retained and excluded libraries have overlapping depth
+      distributions) and not selection on the outcome (197 retained libraries
+      are all-zero). The 1,240 absent libraries are therefore `unassessable`,
+      which is a state this model has — they must not be read as negatives.
+
+      HABITAT IS NOT PUBLISHED, and cannot be reconstructed. The design put
+      200 cages in each of two habitats at the SAME localities — "2-3 cages at
+      the corners of farmers' homes" versus "2-5 cages ... in brushwood or
+      gullies of agricultural areas" — so the two arms share one coordinate
+      and no spatial join can separate them. 693 animals sit on 81 distinct
+      coordinate pairs, up to 48 animals on one. The only habitat information
+      published is Table 1's aggregate agricultural/residential counts per
+      region x season x species (roughly 350 / 510 of 858). Note also that
+      "residential" here means a rural farmhouse, not a settlement: the
+      contrast this dataset was designed for is farmhouse versus adjacent
+      farmland. Obtaining the per-animal label from the authors is the single
+      change that would make this dataset usable for the primary estimand.
 
   sra_prjna1238520:
     tier: reads

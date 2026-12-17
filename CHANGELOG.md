@@ -58,6 +58,24 @@ All notable changes to Sieve are recorded here. The format follows
   rather than re-derived by hand each time. A test refuses the status unless
   all three fields are present. The screener still calls the deposited file
   unsuitable, which is correct: the suitability is in the repair, not the file.
+- **Measured both candidate datasets against each other** (`docs/DATA_SOURCES.md`,
+  "Which dataset should be primary"). They fail in opposite places. Xin et al.
+  has the right unit — 1,168 unpooled tissue libraries in Supplementary Table 4,
+  98.35% explicit zeros, 197 all-zero columns — but publishes no habitat label
+  at any level, and the label cannot be reconstructed: both arms were trapped at
+  the same localities, so they share a coordinate. Xiang et al. has a real
+  per-animal habitat on 8 levels, but pooled by species x geography x year
+  rather than by habitat, so 23 of its 68 libraries mix habitats and the usable
+  design is 46 libraries over 683 animals.
+- Two Xin findings that stand regardless of which becomes primary: its
+  Supplementary Table 4 is keyed by library rather than by animal, making it a
+  better matrix than the configured `fig2_RPM_Table.csv` (1,168 libraries vs
+  653 animals); and per-library depth is published in Supplementary Table 2,
+  so SRA RunInfo is not needed for it. The 1,240 libraries absent from the
+  matrix are `unassessable` — the exclusion rule is unstated, is not a depth
+  cut, and is not selection on the outcome.
+- Corrected the Wuhan/Shenzhen animal count to 1,072. The 1,073rd row of
+  Supplementary data 1 is a footnote, not an animal; the paper was right.
 - The screener now detects selection on the outcome. In a sparse matrix, no
   row and no column being entirely zero means the samples were probably chosen
   for having a hit. Caught the case above, which a zero-rate test alone passed
