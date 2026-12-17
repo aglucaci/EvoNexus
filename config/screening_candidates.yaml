@@ -68,8 +68,28 @@ candidates:
   # -------------------------------------------------------------------------
   wuhan_shenzhen_megacities:
     status: suitable_after_repair
-    title: "Urbanization-driven divergence in rodent viromes in Chinese megacities"
-    citation: "Communications Biology (2026) s42003-026-10711-0"
+    title: >-
+      Metatranscriptomics reveals urbanization-driven divergence in rodent
+      viromes and zoonotic risks in Chinese megacities
+    citation: "Xiang Z-F, et al. (2026) Commun Biol 9(1):1030"
+    doi: "10.1038/s42003-026-10711-0"
+    authors:
+      - "Xiang Zhou-fu"
+      - "Wang Hui"
+      - "Yang Fan"
+      - "Chen Si-jun"
+      - "Huang Ting-sheng"
+      - "Wang Si-qi"
+      - "Jiang Zi-hao"
+      - "Hu Yi-yi"
+      - "Xiang Miao"
+      - "Wang Ke-xin"
+      - "Wang Yu-zhu"
+      - "Huang Ya-lan"
+      - "Li Yi-rong"
+      - "Shi Mang"
+      - "Hou Wei"
+      - "Chen Liang-jun"
     pmcid: PMC13428746
     figshare_doi: "10.6084/m9.figshare.32902577"
     gsa_accession: CRA027291
