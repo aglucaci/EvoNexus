@@ -7,6 +7,46 @@ All notable changes to Sieve are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`sieve build-xin`** — a canonical-table builder for the Xin et al. 2025
+  Guangdong deposit, reading the article's Supplementary Tables 2 and 4 rather
+  than the GitHub repo. Table 4 is keyed by LIBRARY (76 pathogens x 1,168)
+  where the repo's `fig2_RPM_Table.csv` is keyed by animal (x 653), and the
+  library is the modelling unit. Produces 2,408 x 77 = 185,416 cells: 1,485
+  positive, 88,451 negative and 95,480 **unassessable**.
+- The 1,240 libraries absent from the published matrix are `unassessable`, not
+  negative. The paper states no exclusion rule; it is not a depth cut (the
+  retained and excluded libraries have overlapping depth distributions) and
+  not selection on the outcome (197 retained libraries are all-zero). Reading
+  them as tested-and-absent would add ~95,000 fabricated negatives and nothing
+  downstream would look wrong.
+- Every site in that dataset is habitat `unknown`, recorded as a fact rather
+  than a gap: both arms were trapped at the same localities, so no spatial
+  join can recover the label. The builder's diagnostics say so, and the
+  quantify ledger shows the dataset contributing 0 cells to the contrast.
+- **`sieve harmonize-available <dirs> [--combine]`** — finds every suitable
+  deposit under the given directories, runs its builder, and reports per
+  dataset how many cells it contributes AND whether it can reach the primary
+  contrast at all. Those are separate numbers because the two datasets fail in
+  opposite directions, and one combined cell count would read as a single
+  large study.
+- `--combine` concatenates the canonical tables (IDs are namespaced by
+  dataset, so the union is mechanically safe) and states plainly which part of
+  it is inert for the estimand. End to end: 187,796 cells harmonized, 703
+  entering the likelihood, from 37 libraries and 19 lineage units, with every
+  step between a named ledger line.
+
+### Changed
+- `guangzhou_rodent_shrew` is `verified_unsuitable`: all 13 supplementary
+  tables retrieved via Elsevier's CDN after Europe PMC's endpoints truncated
+  and 500'd. Table S2 has real cells (17 x 12 families, 66.7% explicit zeros,
+  with depth and an urbanisation axis) but a row is a location x species
+  group, so the model's unit does not exist in it.
+- `helsinki_brown_rats` is `blocked`: Cloudflare interstitial at the journal,
+  504 then 500 at Europe PMC, viewer page at PMC. Fully open access, so this
+  is bot handling rather than licensing — save the tables from a browser and
+  screen them. Challenges are not worked around.
+
+### Added
 - **A second shape that satisfies constraint 2: the denominator table.** A row
   reading "k of n tested were positive" states its negatives as `n - k`, so
   they are arithmetic rather than inferred. The screener previously filed such

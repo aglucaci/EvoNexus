@@ -202,6 +202,46 @@ def cmd_screen(args) -> int:
     return 0 if any(r.verdict == "suitable" for r in results) else 2
 
 
+def cmd_build_xin(args) -> int:
+    """Build canonical tables from the Xin et al. 2025 Guangdong deposit."""
+    from sieve.harmonize.xin2025 import DepositError, run_build_xin2025
+
+    try:
+        result = run_build_xin2025(args.deposit_dir, args.out)
+    except DepositError as exc:
+        print(f"[sieve] {exc}")
+        return 1
+
+    s = result["summary"]
+    print(f"  {s['libraries_total']} libraries x {s['pathogens']} pathogens "
+          f"= {s['cells_total']} cells")
+    print(f"  assessable: {s['cells_assessable']} "
+          f"({s['cells_positive']} positive, {s['cells_negative']} negative)")
+    print(f"  unassessable: {s['cells_unassessable']} cells from "
+          f"{s['libraries_unassessable']} libraries absent from the published matrix")
+    print("  habitat: none published; every site is 'unknown', so this deposit "
+          "cannot enter the primary contrast")
+    print(f"[sieve] wrote {args.out}")
+    return 0 if result["status"] == "ok" else 2
+
+
+def cmd_harmonize_available(args) -> int:
+    """Harmonize every suitable deposit found under the given directories."""
+    from sieve.harmonize.available import harmonize_available, report_markdown
+
+    report = harmonize_available(args.search_dir, args.out, combine=args.combine)
+    text = report_markdown(report)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "harmonized.md").write_text(text)
+    print(text)
+    print(f"[sieve] wrote {out / 'harmonized.md'}")
+    built = [e for e in report["datasets"].values() if e["status"] in {"ok", "warning"}]
+    if not built:
+        return 1
+    return 0 if all(e["status"] == "ok" for e in built) else 2
+
+
 def cmd_build_xiang(args) -> int:
     """Build canonical tables from the Xiang et al. 2026 Wuhan/Shenzhen deposit."""
     from sieve.harmonize.xiang2026 import DepositError, run_build_xiang2026
@@ -433,6 +473,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="results/harmonize_xiang2026",
                    help="output directory for the canonical tables and diagnostics")
     p.set_defaults(func=cmd_build_xiang)
+
+    p = sub.add_parser("build-xin",
+                       help="build canonical tables from the Xin et al. 2025 deposit")
+    p.add_argument("deposit_dir",
+                   help="directory holding the Springer supplementary tables "
+                        "41467_2025_66462_MOESM{4,6}_ESM.xlsx")
+    p.add_argument("--out", default="results/harmonize_xin2025",
+                   help="output directory for the canonical tables and diagnostics")
+    p.set_defaults(func=cmd_build_xin)
+
+    p = sub.add_parser("harmonize-available",
+                       help="harmonize every suitable deposit found on disk")
+    p.add_argument("search_dir", nargs="+",
+                   help="one or more directories to search for deposits")
+    p.add_argument("--out", default="results/harmonize_all",
+                   help="output directory; each dataset gets its own subdirectory")
+    p.add_argument("--combine", action="store_true",
+                   help="also write the concatenated canonical tables")
+    p.set_defaults(func=cmd_harmonize_available)
 
     p = sub.add_parser("engines", help="report the available samplers and environment")
     p.set_defaults(func=cmd_engines)

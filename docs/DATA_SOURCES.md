@@ -343,6 +343,66 @@ Xin et al.'s unpooled libraries — the role an individual-animal dataset played
 in the bat version of this study, inverted. It is declared `enabled: false`
 because that table has not been inspected, and nothing here may assume it.
 
+## Harmonizing what is available
+
+One command builds canonical tables from every suitable deposit it can find:
+
+```bash
+sieve harmonize-available ~/Downloads --out results/harmonize_all --combine
+```
+
+It searches the directories given (subdirectories included), runs each
+dataset's builder, and writes `harmonized.md`. Individual builders can be run
+on their own:
+
+```bash
+sieve build-xiang path/to/wuhan_shenzhen --out results/harmonize_xiang2026
+```
+
+```bash
+sieve build-xin path/to/xin_supplementary --out results/harmonize_xin2025
+```
+
+Each builder is dataset-specific on purpose. The generic column mapping in
+`harmonize/canonical.py` cannot express "these 12 rows were omitted and the
+paper says why", or "habitat exists per animal but the detections are pooled
+across it", and a mapping that silently approximated either would produce a
+table that looks correct.
+
+What the two currently produce:
+
+| | Xiang 2026 | Xin 2025 |
+|---|---|---|
+| libraries × lineages | 68 × 35 | 2,408 × 77 |
+| cells | 2,380 | 185,416 |
+| assessable | 2,380 | 89,936 |
+| unassessable | 0 | 95,480 |
+| positive | 129 | 1,485 |
+| reaches the habitat contrast | yes | **no** |
+
+Xin's 1,240 unassessable libraries are the three-state response doing its job:
+the published matrix covers 1,168 of 2,408 and the paper states no exclusion
+rule, so those cells carry no response and are never imputed as zeros.
+
+**`--combine` concatenates, it does not merge.** Canonical IDs are namespaced
+by dataset so the union is mechanically safe, but a pooled library and an
+unpooled one are not the same unit, and the report says which part of the
+union is inert for the primary estimand. Run end to end, the combined ledger
+is the honest summary of this whole project:
+
+```
+start                   187796
+assessable_only          92316     <- Xin's unscreened libraries leave
+eligible_lineages        50268     <- eukaryotes, bacteria, ineligible families
+known_habitat             1295     <- everything without a habitat label leaves
+pool_rare_lineages        1295
+final                      703
+```
+
+187,796 harmonized cells, 703 of which can speak to settlement versus
+greenspace, from 37 libraries and 19 lineage units. Every step between the two
+numbers is a named line rather than a silent filter.
+
 ## Environmental covariates
 
 Opt-in and disabled by default. ERA5-Land and land-cover products are joined
