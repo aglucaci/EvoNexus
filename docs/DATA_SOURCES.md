@@ -126,13 +126,26 @@ sieve scan --out results/scan          # the whole registry
 ```
 
 `sieve screen` reports, per file, whether it is a wide detection matrix, a
-long detections table or annotation; what fraction of its cells are explicit
-zeros; and which of depth, habitat and host species it carries. `sieve scan`
+long detections table, a denominator table or annotation; what fraction of its
+cells are explicit zeros; and which of depth, habitat and host species it
+carries. It reads `.csv`, `.tsv`, `.txt`, Excel workbooks sheet by sheet, and
+JATS `.xml` full text — the last because a review's evidence is often in the
+article's own tables with no supplement to download at all. `sieve scan`
 drives the same screener across every candidate in
 [`config/screening_candidates.yaml`](../config/screening_candidates.yaml),
 keeping each deposit in its own directory and recording a checksum.
 
-Two details are worth knowing, because both were mistakes the first version
+**Two shapes satisfy constraint 2, not one.** The obvious one is a library ×
+lineage grid whose zeros are explicit. The other is a *denominator table*: a
+row saying "k of n tested were positive", where the negatives are `n - k` and
+are therefore arithmetic rather than inferred. Prevalence and surveillance
+tables take this form, and a matrix-only screener files them as annotation and
+discards the one thing they are unambiguously good for. The catch is grain —
+a row is a study or a stratum, not a library — so a `suitable` verdict on this
+shape always carries a grain warning, and those rows belong in a prior or an
+external check, never stacked into the same likelihood as library-level rows.
+
+Three details are worth knowing, because each was a mistake an earlier version
 made:
 
 - **Many numeric columns is not a detection matrix.** BtCN-Virome's
@@ -287,6 +300,39 @@ Two findings here stand on their own, whichever dataset is chosen:
   have overlapping depth distributions) and is not selection on the outcome
   (197 retained libraries are all-zero). This is exactly the case the
   three-state response exists for.
+
+### The urban-rat literature, surveyed
+
+Twelve candidates are registered in
+[`config/screening_candidates.yaml`](../config/screening_candidates.yaml) and
+`sieve scan` re-runs the assessment of all of them. The survey behind that
+registry, as of 2026-12-17:
+
+| Candidate | Verdict | Why |
+|---|---|---|
+| Xiang 2026, Wuhan/Shenzhen | suitable after repair | the only urban dataset with a real non-residential arm and a detection matrix |
+| Xin 2025, Guangdong | suitable, wrong question | unpooled and large, but publishes no habitat label |
+| Urban rat review 2026 | suitable, aggregate | 70 studies, 145 rows, 40 with zero positives out of a stated denominator |
+| He 2022, game animals | blocked | PMC serves a reCAPTCHA on the download endpoint; fetch Table S2 by hand |
+| Guangzhou rodents/shrews | reachable | Europe PMC's supplementary endpoint truncates the archive; not yet screened |
+| Helsinki brown rats | reachable | 288 rats with stated denominators, but urban-only and mostly bacteria |
+| Suburban city rodents | unsuitable | seven supplementary sheets, every one annotation |
+| Hainan Rattus | no artifact | reads at the National Microbiology Data Center, no processed table |
+| Kane 2024, Yunnan | literature only | two habitats but no host species in both — fails G5 |
+| Firth 2014, NYC | literature only | a genuine tested-and-absent PCR panel, but bacteria and one habitat |
+| VIRION / CLOVER | literature only | positives-only by schema |
+| BtCN-Virome | unsuitable | pool-level covariates, no detection cells; the scan's negative control |
+
+The shape of the field is the finding. Urban rat studies are plentiful; urban
+rat studies with a **comparison arm** are not, because a study designed to
+describe city rats has no reason to trap outside the city. Of everything
+surveyed, exactly one dataset carries both arms and a usable matrix, and it
+reaches the primary contrast with 37 of its 68 libraries.
+
+The systematic review is the one source whose negatives are beyond dispute,
+and it is aggregate. That is not a coincidence: denominators survive
+publication because prevalence is the point, whereas a virome paper's zeros
+are a by-product nobody was asked to report.
 
 ### He et al. 2022 — not enabled
 

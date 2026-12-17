@@ -6,6 +6,37 @@ All notable changes to Sieve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **A second shape that satisfies constraint 2: the denominator table.** A row
+  reading "k of n tested were positive" states its negatives as `n - k`, so
+  they are arithmetic rather than inferred. The screener previously filed such
+  tables as annotation and discarded them. `classify_layout` now returns
+  `denominator_table`, checked before the long/wide tests because a
+  denominator is the stronger signal; a derived `Prevalence (%)` column is
+  explicitly not treated as the numerator, and a table reporting more
+  positives than animals tested is `undetermined` rather than silently
+  yielding a manufactured negative count.
+- Every `suitable` verdict on that shape carries a GRAIN WARNING: a row is a
+  published study, not a library x lineage cell, so those rows belong in a
+  prior or an external check and must never be stacked into the same
+  likelihood as library-level rows.
+- The screener reads JATS `.xml` full text, pulling tables out of
+  `<table-wrap>` elements. A systematic review's evidence often sits in the
+  article's own tables with no supplement to download — Europe PMC reports
+  "has supplement: no" for the one registered here.
+- Surveyed the urban-rat literature and recorded the result in
+  `docs/DATA_SOURCES.md` ("The urban-rat literature, surveyed"). Two new
+  registry entries: the One Health systematic review of viral pathogens in
+  urban rats (70 studies, 145 country-study-virus rows, 40 of them zero
+  positives out of a stated denominator) and the Helsinki brown rat panel.
+  Urban rat studies are plentiful; urban rat studies with a comparison arm
+  are not, because a study designed to describe city rats has no reason to
+  trap outside the city.
+
+### Changed
+- `suburban_city_rodents` is now `verified_unsuitable`, screened rather than
+  assumed: its supplement is seven sheets and every one is annotation.
+
 ### Changed
 - **The project is now called Sieve** (was EvoNexus). The Python package is
   `sieve`, the CLI entry point is `sieve`, and `scripts/evonexus/` moved to

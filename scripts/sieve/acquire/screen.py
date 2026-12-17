@@ -58,6 +58,14 @@ _VIRUS_HINTS = ("virus", "viral", "votu", "lineage", "pathogen", "contig", "otu"
                 "family", "genus", "taxa")
 _VALUE_HINTS = ("rpm", "abundance", "count", "reads", "tpm", "fpkm", "copies",
                 "detected", "presence", "positive", "value")
+# A second, equally valid shape for constraint 2. A prevalence table does not
+# lay out cells at all: each row says "k of n tested were positive", so the
+# negatives are n - k and are explicit by construction. Review and surveillance
+# tables take this form, and a matrix-only screener calls them annotation and
+# throws away the one thing they are good for.
+_POSITIVE_HINTS = ("positive", "npos", "detected", "cases", "infected")
+_TESTED_HINTS = ("tested", "screened", "examined", "samples", "total", "nrats",
+                 "ntested", "denominator", "sampled", "individuals")
 
 # Values that mean "recorded as absent" rather than "not recorded".
 _EXPLICIT_ABSENT = {"0", "0.0", "no", "n", "neg", "negative", "absent", "false", "-"}
@@ -132,6 +140,21 @@ def classify_layout(df: pd.DataFrame) -> tuple[str, dict[str, Any]]:
     detail["virus_like_columns"] = virus_cols[:8]
     detail["value_like_columns"] = value_cols[:8]
 
+    # A prevalence table carries its own denominator: one column counting the
+    # positives and another counting how many were tested. That is checked
+    # before the long/wide tests because such a table also looks "long", and
+    # the denominator is the stronger signal — it makes the negatives
+    # arithmetic rather than inferred.
+    pos_cols = _matching_columns(df.columns, _POSITIVE_HINTS)
+    tested_cols = _matching_columns(df.columns, _TESTED_HINTS)
+    # "positive rate" / "prevalence (%)" is a derived percentage, not a count.
+    pos_cols = [c for c in pos_cols if not _any_hint(c, ("rate", "prevalence", "percent"))]
+    tested_cols = [c for c in tested_cols if c not in pos_cols]
+    detail["positive_like_columns"] = pos_cols[:4]
+    detail["tested_like_columns"] = tested_cols[:4]
+    if pos_cols and tested_cols:
+        return "denominator_table", detail
+
     # A long table names a sample, names a virus, and gives one value per row.
     if sample_cols and virus_cols and value_cols and n_numeric <= max(5, df.shape[1] // 3):
         return "long_detections", detail
@@ -205,6 +228,49 @@ def screen_dataframe(df: pd.DataFrame, path: str = "<frame>") -> ScreenResult:
     res.has_depth_column = bool(res.depth_columns)
     res.has_habitat_column = bool(res.habitat_columns)
     res.has_host_column = bool(res.host_columns)
+
+    if layout == "denominator_table":
+        detail_obj = detail
+        pos_col = (detail_obj.get("positive_like_columns") or [None])[0]
+        tested_col = (detail_obj.get("tested_like_columns") or [None])[0]
+        pos = pd.to_numeric(df[pos_col], errors="coerce") if pos_col else pd.Series(dtype=float)
+        tested = pd.to_numeric(df[tested_col], errors="coerce") if tested_col else pd.Series(dtype=float)
+        usable = pos.notna() & tested.notna() & (tested > 0)
+        n_usable = int(usable.sum())
+        res.numeric_cells = n_usable
+        res.positive_cells = int((pos[usable] > 0).sum())
+        res.explicit_zero_cells = int((pos[usable] == 0).sum())
+        res.zero_fraction = (
+            round(res.explicit_zero_cells / n_usable, 4) if n_usable else None
+        )
+        over = int((pos[usable] > tested[usable]).sum())
+        if n_usable == 0:
+            res.verdict = "unsuitable"
+            res.reasons.append(
+                f"columns '{pos_col}' and '{tested_col}' look like a positives/tested "
+                "pair, but no row has both as numbers with a denominator above zero"
+            )
+        elif over:
+            res.verdict = "undetermined"
+            res.reasons.append(
+                f"{over} of {n_usable} rows report more positives than animals "
+                f"tested, so '{pos_col}' and '{tested_col}' are probably not the "
+                "pair they appear to be; read the table before trusting it"
+            )
+        else:
+            res.verdict = "suitable"
+            res.reasons.append(
+                f"{n_usable} rows give positives out of a stated denominator "
+                f"('{pos_col}' of '{tested_col}'), {res.explicit_zero_cells} of them "
+                "with zero positives. Negatives are arithmetic here, not inferred."
+            )
+            res.notes.append(
+                "GRAIN WARNING: a denominator table is aggregate. Each row is a "
+                "published study or stratum, not a library x lineage cell, so these "
+                "rows belong in a prior or an external check — never stacked into "
+                "the same likelihood as library-level rows."
+            )
+        return res
 
     if layout == "wide_matrix":
         block = df.select_dtypes(include=[np.number])
@@ -302,9 +368,62 @@ def screen_dataframe(df: pd.DataFrame, path: str = "<frame>") -> ScreenResult:
     return res
 
 
+def _read_jats_tables(path: Path) -> dict[str, pd.DataFrame]:
+    """Pull the tables out of a JATS XML full text, keyed by table number.
+
+    Some of the most useful evidence is published in an article's own tables
+    rather than in a supplementary file — a systematic review's prevalence
+    tables, for instance, where Europe PMC reports no supplement at all. The
+    XML is parsed rather than scraped so that a markup change breaks loudly.
+    """
+    import xml.etree.ElementTree as ET
+
+    def text_of(node: ET.Element) -> str:
+        return re.sub(r"\s+", " ", "".join(node.itertext())).strip()
+
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as exc:
+        raise ValueError(f"{path.name} is not parseable XML: {exc}") from exc
+
+    frames: dict[str, pd.DataFrame] = {}
+    for i, wrap in enumerate(root.iter("table-wrap"), start=1):
+        rows = [[text_of(cell) for cell in row if cell.tag in {"td", "th"}]
+                for row in wrap.iter("tr")]
+        rows = [r for r in rows if any(c for c in r)]
+        if len(rows) < 2:
+            continue
+        header, body = rows[0], rows[1:]
+        width = len(header)
+        body = [r[:width] + [""] * (width - len(r)) for r in body]
+        # A duplicated header name would make column lookup ambiguous.
+        seen: dict[str, int] = {}
+        cols = []
+        for name in header:
+            name = name or f"col{len(cols)}"
+            if name in seen:
+                seen[name] += 1
+                name = f"{name}.{seen[name]}"
+            else:
+                seen[name] = 0
+            cols.append(name)
+        frame = pd.DataFrame(body, columns=cols)
+        for col in frame.columns:
+            # errors="ignore" is deprecated, so convert only where it works.
+            converted = pd.to_numeric(frame[col], errors="coerce")
+            if converted.notna().any():
+                frame[col] = converted
+        frames[f"table{i}"] = frame
+    if not frames:
+        raise ValueError(f"{path.name} holds no <table-wrap> elements")
+    return frames
+
+
 def _read_any(path: Path, sheet: str | int | None = None) -> dict[str, pd.DataFrame]:
     """Load a tabular file into one or more frames, keyed by sheet or stem."""
     suffix = path.suffix.lower()
+    if suffix == ".xml":
+        return _read_jats_tables(path)
     if suffix in {".xlsx", ".xlsm", ".xls"}:
         book = pd.read_excel(path, sheet_name=sheet if sheet is not None else None)
         if isinstance(book, pd.DataFrame):
@@ -332,7 +451,7 @@ def screen_path(path: str | Path, sheet: str | int | None = None) -> list[Screen
         results: list[ScreenResult] = []
         for child in sorted(p.rglob("*")):
             if child.is_file() and child.suffix.lower() in {
-                ".csv", ".tsv", ".tab", ".txt", ".xlsx", ".xlsm", ".xls"
+                ".csv", ".tsv", ".tab", ".txt", ".xlsx", ".xlsm", ".xls", ".xml"
             }:
                 results.extend(screen_path(child, sheet))
         return results
