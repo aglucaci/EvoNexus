@@ -101,12 +101,12 @@ candidates:
     note: >-
       Fully retrieved and screened 2026-12-17, RAR included.
 
-      What it has: 1,073 animals; per-animal Habitat_type with 8 levels
+      What it has: 1,072 animals; per-animal Habitat_type with 8 levels
       including Urban_residential (511), Rural_residential (188), Field (24)
       and Shrub (2), so there is a genuine non-urban arm; two host species in
-      both arms (R. norvegicus 694/179, R. tanezumi 145/35), satisfying the G5
-      overlap requirement that Kane et al. failed; per-library depth
-      (Non-rRNA_reads, median 5.1M) and per-library pool size.
+      both arms, satisfying the G5 overlap requirement that Kane et al.
+      failed; per-library depth (Non-rRNA_reads, median 5.1M) and per-library
+      pool size.
 
       OTUtable.xlsx IS a detection matrix: 56 pools x 35 viruses, 93.4%
       explicit zeros. But its 56 rows are exactly the 56 libraries that had at
@@ -143,11 +143,27 @@ candidates:
       a pooling key: 23 of the 68 libraries mix habitat types, covering 413 of
       the 1,072 animals. Detections are at library level and habitat is at
       animal level, so for those 23 the exposure is undefined at the unit of
-      observation and no weighting fixes it. Restricting to libraries pure on
-      a residential / non-residential split leaves 46 libraries over 683
-      animals, which still clears G5 (R. norvegicus 22 residential / 11 not,
-      R. tanezumi 7 / 4). Any use of this dataset for the primary estimand is
-      a 46 x 35 pooled design, not a 68 x 35 one.
+      observation and no weighting fixes it. Mixed libraries therefore take
+      habitat `unknown` and leave through the ordinary unknown-habitat path;
+      they are never assigned a majority habitat.
+
+      Mapping the 8 published levels onto the canonical vocabulary gives
+      settlement 716 animals, industrial 182, greenspace 150, agricultural 24,
+      and leaves 45 of the 68 libraries habitat-pure (settlement 30,
+      industrial 8, greenspace 7) over 659 animals. The usable primary pair is
+      settlement vs greenspace: 37 libraries over 580 animals, 36 and 578
+      after restricting to host species present in both arms (G5:
+      R. norvegicus 22/5, R. tanezumi 7/2). Any use of this dataset for the
+      primary estimand is a 36 x 35 pooled design, not a 68 x 35 one.
+
+      An earlier version of this note said 46 libraries. That came from
+      lumping industrial estates, parks and fields into one "non-residential"
+      arm, which is not an ecological reference condition. The four-way split
+      gives 37, and 36 after G5.
+
+      Built with `sieve build-xiang <deposit_dir>`; the repair, the habitat
+      collapse and the reachable contrast all live in
+      scripts/sieve/harmonize/xiang2026.py.
     repair:
       target: "Additional processed data/OTUtable.xlsx"
       action: "add the libraries below as all-zero rows, giving 68 x 35"
@@ -201,12 +217,73 @@ candidates:
       yet enumerated.
 
   suburban_city_rodents:
-    status: reachable
+    status: verified_unsuitable
     title: "Virome characterization of field-collected rodents in a suburban city"
     citation: "npj Biofilms Microbiomes (2025) s41522-025-00740-8"
+    doi: "10.1038/s41522-025-00740-8"
     urban_arm: true
     wild_arm: unknown
-    note: "Per-library SRA IDs are published; detection table not yet located."
+    artifacts:
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs41522-025-00740-8/MediaObjects/41522_2025_740_MOESM2_ESM.xlsx"
+        name: supplementary_tables.xlsx
+        approx_bytes: 363823
+    rejected_because: >-
+      Retrieved and screened 2026-12-17. The supplement is seven sheets and
+      every one is annotation: sample lists, assembly statistics, virus
+      inventories and accession tables. No library x lineage grid at any
+      granularity, so there is nothing to read a negative from. The reads are
+      deposited, so a detection matrix could be built from scratch, but that
+      is a read-mapping study rather than a reuse of published screening.
+
+  # -------------------------------------------------------------------------
+  # Aggregate evidence — not a detection matrix, but carries real denominators
+  # -------------------------------------------------------------------------
+  urban_rat_review_2026:
+    status: verified_suitable
+    title: "Viral pathogens in urban rats: a One Health systematic review"
+    citation: "One Health (2026) 101468"
+    doi: "10.1016/j.onehlt.2026.101468"
+    pmcid: PMC13292463
+    habitat_axis: "none — every study is urban"
+    urban_arm: true
+    wild_arm: false
+    grain: study          # NOT library x lineage; see the note
+    artifacts:
+      - url: "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13292463/fullTextXML"
+        name: review_fulltext.xml
+        approx_bytes: 261886
+        note: >-
+          The tables are in the article body, not in a supplement (Europe PMC
+          reports has-supplement = no). Parse them out of the JATS XML.
+    note: >-
+      Retrieved and tabulated 2026-12-17. 70 studies across Europe, Asia, the
+      Americas and the Caribbean. Its six tables give, per country-study-virus,
+      BOTH the positives and the number of rats tested — 145 rows, of which 40
+      (28%) report zero positives out of a stated denominator. That is a
+      genuine tested-and-absent record, and the only source found so far whose
+      negatives are explicit by construction rather than by inference.
+
+      It cannot serve the primary estimand: the grain is a published study,
+      not a library, and every study is urban, so there is no contrast arm.
+      Its use is as an external prior on lineage-level detection probability
+      in urban Rattus, and as a sanity check on any model fitted to
+      library-level data. Do not stack these rows alongside library rows in
+      one likelihood; the units are not the same.
+
+  helsinki_brown_rats:
+    status: reachable
+    title: "Zoonotic pathogens and parasites in urban brown rats, Helsinki 2018-2023"
+    citation: "Eurosurveillance (2024) 29(40):2400031"
+    doi: "10.2807/1560-7917.es.2024.29.40.2400031"
+    pmcid: PMC11451135
+    urban_arm: true
+    wild_arm: false
+    note: >-
+      288 rats screened against a multi-pathogen panel with stated
+      denominators, so the negatives are real. Urban only, and the panel is
+      mostly bacteria and parasites rather than viral lineages, which is the
+      same shape as Firth et al. 2014. Worth screening for the denominators
+      alone; not a comparison arm.
 
   # -------------------------------------------------------------------------
   # Assessed and rejected — kept so the reasoning is not repeated

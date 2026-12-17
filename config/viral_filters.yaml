@@ -123,3 +123,27 @@ reference_resolutions:
 habitat_contrast:
   exposed: settlement
   reference: wild
+
+# Per-dataset reachability. The default above is the project's stated estimand;
+# it is NOT silently retargeted to whatever a given deposit happens to carry,
+# because that would let the dataset choose the research question.
+#
+#   Xiang et al. 2026 (Wuhan/Shenzhen) has NO wild arm. Its habitat levels are
+#   settlement (716 animals), industrial (182), greenspace (150) and
+#   agricultural (24). Left on the default, a run over this dataset produces an
+#   empty contrast rather than an error, so `sieve build-xiang` reports which
+#   pairs are reachable and whether the configured one is among them.
+#
+#   For that dataset the pair is:
+#       exposed: settlement
+#       reference: greenspace
+#   which gives 37 habitat-pure libraries over 580 animals, 36 libraries and
+#   578 animals after restricting to host species present in both arms
+#   (gate G5: Rattus norvegicus 22/5, Rattus tanezumi 7/2).
+#
+#   settlement vs industrial is also reachable at 38 libraries, and is the
+#   better-powered pair, but an industrial estate is not an ecological
+#   reference condition: it is a second kind of built land. Use greenspace as
+#   the reference and keep industrial as a sensitivity analysis, not the other
+#   way round. Set this pair explicitly for a Wuhan/Shenzhen run; do not change
+#   the shipped default to it.

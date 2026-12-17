@@ -58,6 +58,27 @@ All notable changes to Sieve are recorded here. The format follows
   rather than re-derived by hand each time. A test refuses the status unless
   all three fields are present. The screener still calls the deposited file
   unsuitable, which is correct: the suitability is in the repair, not the file.
+- **`sieve build-xiang` turns the Wuhan/Shenzhen deposit into canonical tables**
+  (`scripts/sieve/harmonize/xiang2026.py`). It applies the documented repair —
+  restoring the 12 omitted all-zero rows to give 68 x 35 — reading the library
+  IDs from `config/screening_candidates.yaml` so the registry stays the record
+  of what was done, and refusing to run if the deposit has changed such that
+  those rows are already present. Nothing becomes `unassessable`: the paper
+  states all 68 libraries were analyzed, so every cell has a response.
+  The output goes straight into `sieve.quantify.matrix.build_analysis_frame`.
+- **Mixed-habitat pools become `unknown`, never a majority habitat.** 23 of the
+  68 libraries draw animals from more than one habitat category, because
+  pooling was by species x geography x year. A majority vote would attach a
+  label to a library whose own animals partly contradict it. Those libraries
+  leave through the ordinary unknown-habitat path instead, and per-library
+  purity is recorded in the diagnostics.
+- The builder reports which habitat pairs a dataset can actually support, and
+  whether the configured one is among them. Wuhan/Shenzhen has no wild arm, so
+  left on the shipped default it would have produced an empty contrast rather
+  than an error. `config/viral_filters.yaml` documents settlement vs greenspace
+  as the pair for that dataset without changing the shipped default, and says
+  why settlement vs industrial — better powered at 38 libraries — belongs in a
+  sensitivity analysis instead.
 - **Measured both candidate datasets against each other** (`docs/DATA_SOURCES.md`,
   "Which dataset should be primary"). They fail in opposite places. Xin et al.
   has the right unit — 1,168 unpooled tissue libraries in Supplementary Table 4,
@@ -66,7 +87,7 @@ All notable changes to Sieve are recorded here. The format follows
   the same localities, so they share a coordinate. Xiang et al. has a real
   per-animal habitat on 8 levels, but pooled by species x geography x year
   rather than by habitat, so 23 of its 68 libraries mix habitats and the usable
-  design is 46 libraries over 683 animals.
+  design is 36 libraries over 578 animals.
 - Two Xin findings that stand regardless of which becomes primary: its
   Supplementary Table 4 is keyed by library rather than by animal, making it a
   better matrix than the configured `fig2_RPM_Table.csv` (1,168 libraries vs

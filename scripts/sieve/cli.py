@@ -202,6 +202,39 @@ def cmd_screen(args) -> int:
     return 0 if any(r.verdict == "suitable" for r in results) else 2
 
 
+def cmd_build_xiang(args) -> int:
+    """Build canonical tables from the Xiang et al. 2026 Wuhan/Shenzhen deposit."""
+    from sieve.harmonize.xiang2026 import DepositError, run_build_xiang2026
+
+    try:
+        result = run_build_xiang2026(args.deposit_dir, args.out)
+    except DepositError as exc:
+        print(f"[sieve] {exc}")
+        return 1
+
+    summary = result["summary"]
+    counts, habitat = summary["counts"], summary["habitat"]
+    print(f"  {counts['libraries']} libraries x {counts['viruses']} lineages "
+          f"= {counts['detections_cells']} cells "
+          f"({counts['detections_positive']} positive, "
+          f"{counts['zero_fraction']:.2%} zero)")
+    print(f"  repair: restored {summary['repair']['rows_restored']} all-zero rows "
+          f"to the published {summary['repair']['rows_published']}")
+    print(f"  habitat: {habitat['libraries_habitat_pure']} pure, "
+          f"{habitat['libraries_mixed']} mixed -> unknown "
+          f"({habitat['animals_in_mixed_libraries']} of {habitat['animals']} animals)")
+
+    contrast = summary["contrast"]
+    print(f"  contrast: {contrast['note']}")
+    for option in contrast["available_pairs"][:3]:
+        a, b = option["pair"]
+        print(f"    {a} vs {b}: {option['libraries']} libraries, "
+              f"{option['libraries_after_overlap']} after host overlap "
+              f"({', '.join(option['host_species_in_both_arms']) or 'no shared host'})")
+    print(f"[sieve] wrote {args.out}")
+    return 0 if result["status"] == "ok" else 2
+
+
 def cmd_scan(args) -> int:
     """Retrieve and screen every candidate dataset in the screening registry."""
     import json as _json
@@ -391,6 +424,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true",
                    help="screen what is already downloaded; fetch nothing")
     p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("build-xiang",
+                       help="build canonical tables from the Xiang et al. 2026 deposit")
+    p.add_argument("deposit_dir",
+                   help="directory holding supplementary_data_1.xlsx, "
+                        "supplementary_data_2.xlsx and OTUtable.xlsx")
+    p.add_argument("--out", default="results/harmonize_xiang2026",
+                   help="output directory for the canonical tables and diagnostics")
+    p.set_defaults(func=cmd_build_xiang)
 
     p = sub.add_parser("engines", help="report the available samplers and environment")
     p.set_defaults(func=cmd_engines)

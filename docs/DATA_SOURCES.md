@@ -169,12 +169,11 @@ a question for the source paper's methods, and then for the QC gates.
 
 ### Xiang et al. 2026, Wuhan/Shenzhen — suitable after a documented repair
 
-*Communications Biology* 9:1030, DOI 10.1038/s42003-026-10711-0. 1,073 rodents
+*Communications Biology* 9:1030, DOI 10.1038/s42003-026-10711-0. 1,072 rodents
 pooled into 68 libraries across two megacities, with per-animal habitat on
 eight levels (Urban_residential 511 … Field 24, Shrub 2), per-library depth and
-per-library pool size. Two host species appear in both the residential and the
-non-residential arms (*R. norvegicus* 694/179, *R. tanezumi* 145/35), so it
-clears gate G5, which Kane et al. 2024 fails.
+per-library pool size. Two host species appear in both arms of the usable
+contrast, so it clears gate G5, which Kane et al. 2024 fails.
 
 `OTUtable.xlsx` — in the Figshare RAR only, not in the Springer supplement —
 is 56 × 35 at 93.4% explicit zeros, and as deposited its rows are exactly the
@@ -203,13 +202,51 @@ The binding constraint is not the repair but the **pooling key**. Libraries
 were pooled by species × geographic origin × year; habitat was never a pooling
 key. 23 of the 68 libraries therefore mix habitat types, covering 413 of the
 1,072 animals, and for those the exposure is undefined at the unit the
-detections live on. Restricting to libraries pure on a residential /
-non-residential split leaves **46 libraries over 683 animals**, still clearing
-G5 (*R. norvegicus* 22/11, *R. tanezumi* 7/4). Any primary analysis here is a
-46 × 35 pooled design.
+detections live on. A mixed library therefore takes habitat `unknown` and
+leaves through the ordinary unknown-habitat path. It is never given a majority
+habitat: that would attach a label to a library whose own animals partly
+contradict it, manufacturing exposure certainty the design never had.
+
+Mapping the eight published levels onto the canonical vocabulary gives
+settlement 716 animals, industrial 182, greenspace 150 and agricultural 24,
+leaving **45 of the 68 libraries habitat-pure** (settlement 30, industrial 8,
+greenspace 7) over 659 animals. The usable primary pair is **settlement vs
+greenspace: 37 libraries over 580 animals, 36 and 578 after gate G5**
+(*R. norvegicus* 22/5, *R. tanezumi* 7/2; *R. nitidus* appears in settlement
+only and drops out). So any primary analysis here is a 36 × 35 pooled design.
+
+settlement vs industrial is reachable too, at 38 libraries, and is marginally
+better powered — but an industrial estate is a second kind of built land, not
+an ecological reference condition. Keep it as a sensitivity analysis.
+
+An earlier version of this section said 46 libraries. That figure came from
+lumping industrial estates, parks and fields into a single "non-residential"
+arm. The four-way split gives 37, and 36 after G5.
 
 (The apparent 1,073rd animal is a footnote row in Supplementary data 1. The
 paper's 1,072 is correct.)
+
+#### How to build it
+
+```
+sieve build-xiang <deposit_dir> --out results/harmonize_xiang2026
+```
+
+`<deposit_dir>` is a directory holding `supplementary_data_1.xlsx`,
+`supplementary_data_2.xlsx` and `OTUtable.xlsx` (the last comes only from the
+Figshare RAR, which needs `unar`; nested paths are searched, so the expanded
+archive can be passed as-is). The command writes the canonical tables —
+sites, hosts, libraries, viruses, detections — plus
+`xiang2026_diagnostics.json`, and prints which habitat pairs the data can
+actually support. It reads the 12 restored library IDs from
+`config/screening_candidates.yaml` and refuses to run if the deposit has
+changed such that those rows are already present. Nothing is bundled: a
+missing file fails loudly rather than falling back to a stale copy.
+
+The output drops straight into `sieve.quantify.matrix.build_analysis_frame`;
+set `habitat_contrast` to settlement/greenspace for a run on this dataset, as
+`config/viral_filters.yaml` documents. The implementation and its reasoning
+are in `scripts/sieve/harmonize/xiang2026.py`.
 
 ### Which dataset should be primary
 
@@ -223,7 +260,7 @@ places, and neither failure is fixable by analysis:
 | Assessable / total libraries | 1,168 of 2,408 | 68 of 68 |
 | Per-library depth | four read counts per library | one (non-rRNA reads) |
 | **Habitat label** | **not published at any level** | per animal, 8 levels |
-| Usable for the primary contrast | **no** | yes, on 46 of 68 libraries |
+| Usable for the primary contrast | **no** | yes, on 36 of 68 libraries |
 | What the contrast would mean | farmhouse vs adjacent farmland | urban residential vs park / industry / field |
 
 Xin has the right unit and no exposure variable. Xiang has the right exposure
