@@ -1,4 +1,4 @@
-# EvoNexus — eligibility rules for viral lineages and for detection calls.
+# Sieve — eligibility rules for viral lineages and for detection calls.
 
 schema_version: 1
 
@@ -21,6 +21,10 @@ lineage_eligibility:
     - Peribunyaviridae
     - Nairoviridae
     - Phenuiviridae
+    - Hantaviridae          # Orthohantavirus seoulense, a primary rodent zoonosis
+    - Arenaviridae          # Wenzhou mammarenavirus
+    - Sedoreoviridae        # Orbivirus; Reoviridae was split by ICTV
+    - Spinareoviridae       # the other half of the former Reoviridae
     - Hepeviridae
     - Flaviviridae
     - Togaviridae
@@ -93,7 +97,29 @@ effective_depth:
 # ---------------------------------------------------------------------------
 # Alternative lineage resolutions for the sensitivity analysis
 # ---------------------------------------------------------------------------
+# The A3 feasibility audit — which lineages can support a cross-host
+# evolutionary comparison, and the Path A / Path B rule that follows from the
+# answer — is configured in `config/evolution.yaml` under `a3_audit`, next to
+# the selection eligibility criteria it depends on.
+
 reference_resolutions:
   - {name: lineage, description: "Published lineage / vOTU identifiers"}
   - {name: family,  description: "Collapse lineages to viral family"}
   - {name: strict,  description: "Lineage, requiring coverage breadth >= 0.5"}
+
+# ---------------------------------------------------------------------------
+# Which two habitat levels the primary contrast compares
+# ---------------------------------------------------------------------------
+# `exposed` is coded U = 1, `reference` is U = 0. Libraries in any other
+# habitat category — including a third classified one — are excluded from the
+# primary model rather than folded into a pole, and the exclusion is counted
+# in the ledger.
+#
+# This is a statement about the estimand, not a convenience. Xin et al. 2025
+# distinguishes residential from agricultural land; both are human-modified,
+# so that pairing estimates a human-modification gradient and NOT the
+# settlement-versus-wild contrast. Whichever pair is set here must be the pair
+# named in the manuscript's estimand.
+habitat_contrast:
+  exposed: settlement
+  reference: wild

@@ -1,0 +1,17 @@
+"""Construction of the analysis-ready library x lineage response matrix."""
+
+from sieve.quantify.matrix import (
+    RESTRICTIONS,
+    apply_restriction,
+    build_analysis_frame,
+    run_matrix,
+    wide_matrix,
+)
+
+__all__ = [
+    "RESTRICTIONS",
+    "build_analysis_frame",
+    "apply_restriction",
+    "wide_matrix",
+    "run_matrix",
+]

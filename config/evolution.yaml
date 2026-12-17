@@ -1,4 +1,4 @@
-# EvoNexus — eligibility and tool settings for the evolutionary subworkflow.
+# Sieve — eligibility and tool settings for the evolutionary subworkflow.
 #
 # Selection analyses have their own gates. A sparse alignment, an uncertain set
 # of homologs or too little divergence produces a documented exclusion, never a
@@ -64,8 +64,37 @@ selection:
     p_value: 0.05
     correction: holm
 
+# ---------------------------------------------------------------------------
+# The A3 feasibility audit — prespecified, evaluated BEFORE any selection test
+# ---------------------------------------------------------------------------
+# Aim 3 asks whether lineages with broader host association carry different
+# evolutionary signatures. Whether that is answerable is a fact about the data,
+# so the rule that decides it lives here, in version control, and is applied to
+# counts rather than to results.
+#
+# The audit runs after alignment, recombination screening, phylogeny and the
+# selection eligibility gate, and before any HyPhy selection analysis. Changing
+# these numbers after seeing a run's selection results is a protocol deviation
+# and should be recorded as one.
+a3_audit:
+  # Path A (eco-evolutionary) requires at least this many lineages that pass
+  # the selection eligibility gate AND meet the host requirements below.
+  min_eligible_lineages: 8
+  # A cross-host evolutionary comparison is undefined for a single host.
+  min_hosts_per_lineage: 2
+  # Fraction of a lineage's positive libraries whose host resolved to a named
+  # species. 0 disables the check; pooled/unresolved libraries never contribute
+  # a species, so a lineage seen only in mixed pools reports zero hosts.
+  min_host_metadata_complete: 0.0
+  # What happens on path B (eco-phylogenetic fallback):
+  #   withhold_selection            - no selection numbers are produced at all
+  #   run_and_label_underpowered    - tests run, every row flagged underpowered
+  # The default follows the repository's rule that an excluded analysis
+  # produces no numbers rather than numbers with a caveat attached.
+  on_path_b: withhold_selection
+
 host_phylogeny:
-  # Optional bat phylogeny used by model M5. Provide a Newick file.
+  # Optional host phylogeny used by model M5. Provide a Newick file.
   newick_path: null
   covariance: brownian              # shared root-to-MRCA path length
   scale_to_correlation: true

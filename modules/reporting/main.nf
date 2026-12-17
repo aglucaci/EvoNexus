@@ -18,7 +18,7 @@ process GENERATE_REPORT {
 
     script:
     """
-    python -m evonexus.cli report --results-dir ${results} --out-dir .
+    python -m sieve.cli report --results-dir ${results} --out-dir .
     """
 }
 
@@ -31,6 +31,6 @@ process RENDER_DATA_DICTIONARY {
 
     script:
     """
-    python -m evonexus.cli schema --markdown DATA_DICTIONARY.md
+    python -m sieve.cli schema --markdown DATA_DICTIONARY.md
     """
 }

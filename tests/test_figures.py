@@ -14,20 +14,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from evonexus.connectivity.compute import (
+from sieve.connectivity.compute import (
     connectivity_matrix,
     host_lineage_probabilities,
     permutation_null,
 )
-from evonexus.core.config import load_config
-from evonexus.core.io import write_table
-from evonexus.evolution.hostphylo import newick_to_covariance, parse_newick
-from evonexus.qc.gates import evaluate_gates
-from evonexus.reporting.artifacts import ArtifactStore
-from evonexus.reporting.figures import build_figures
-from evonexus.reporting.legends import build_legends
-from evonexus.reporting.tables import build_tables
-from evonexus.validation.crossval import calibration_curve, scoring_rules
+from sieve.core.config import load_config
+from sieve.core.io import write_table
+from sieve.evolution.hostphylo import newick_to_covariance, parse_newick
+from sieve.qc.gates import evaluate_gates
+from sieve.reporting.artifacts import ArtifactStore
+from sieve.reporting.figures import build_figures
+from sieve.reporting.legends import build_legends
+from sieve.reporting.tables import build_tables
+from sieve.validation.crossval import calibration_curve, scoring_rules
 
 
 # ---------------------------------------------------------------------------
@@ -75,9 +75,9 @@ def test_gates_never_raise_on_empty_tables():
 # ---------------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def posterior(analysis_frame):
-    from evonexus.bayesian.design import build_design
-    from evonexus.bayesian.fit import fit_model
-    from evonexus.core.config import resolve_variant
+    from sieve.bayesian.design import build_design
+    from sieve.bayesian.fit import fit_model
+    from sieve.core.config import resolve_variant
 
     frame = analysis_frame["frame"]
     terms = load_config("model_comparisons")["models"]["M3"]["terms"]

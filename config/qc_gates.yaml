@@ -1,4 +1,4 @@
-# EvoNexus — mandatory data gates.
+# Sieve — mandatory data gates.
 #
 # A *critical* gate failure stops the primary Bayesian habitat analysis and
 # emits an explanatory QC report. Descriptive analyses still run, and are

@@ -133,30 +133,30 @@ pipeline can be driven directly — useful for debugging a single step:
 
 ```bash
 export PYTHONPATH=scripts
-python -m evonexus.cli acquire      --out-dir results/x/acquisition --synthetic --offline
-python -m evonexus.cli harmonize    --inventory results/x/acquisition/inventory.json \
+python -m sieve.cli acquire      --out-dir results/x/acquisition --synthetic --offline
+python -m sieve.cli harmonize    --inventory results/x/acquisition/inventory.json \
                                     --raw-dir  results/x/acquisition/raw \
                                     --out-dir  results/x/processed --skip-approval --synthetic
-python -m evonexus.cli qc           --processed-dir results/x/processed --out-dir results/x/qc --synthetic
-python -m evonexus.cli matrix       --processed-dir results/x/processed --out-dir results/x/matrix --synthetic
-python -m evonexus.cli bayesian     --frame results/x/matrix/analysis_frame_lineage \
+python -m sieve.cli qc           --processed-dir results/x/processed --out-dir results/x/qc --synthetic
+python -m sieve.cli matrix       --processed-dir results/x/processed --out-dir results/x/matrix --synthetic
+python -m sieve.cli bayesian     --frame results/x/matrix/analysis_frame_lineage \
                                     --out-dir results/x/bayesian --models M0 M3 --synthetic
-python -m evonexus.cli connectivity --posterior-dir results/x/bayesian --model M3 \
+python -m sieve.cli connectivity --posterior-dir results/x/bayesian --model M3 \
                                     --frame results/x/matrix/analysis_frame_lineage \
                                     --out-dir results/x/connectivity --synthetic
-python -m evonexus.cli validate     --frame results/x/matrix/analysis_frame_lineage \
+python -m sieve.cli validate     --frame results/x/matrix/analysis_frame_lineage \
                                     --out-dir results/x/validation --posterior-dir results/x/bayesian --synthetic
-python -m evonexus.cli evolution    --processed-dir results/x/processed --out-dir results/x/evolution --synthetic
-python -m evonexus.cli report       --results-dir results/x
+python -m sieve.cli evolution    --processed-dir results/x/processed --out-dir results/x/evolution --synthetic
+python -m sieve.cli report       --results-dir results/x
 ```
 
-`python -m evonexus.cli --help` lists every subcommand.
+`python -m sieve.cli --help` lists every subcommand.
 
 ## Resources
 
 `conf/base.config` defines `tiny`, `light`, `standard`, `heavy` and `network`
-labels; each profile overrides them. On SLURM, set `EVONEXUS_QUEUE` and
-`EVONEXUS_CLUSTER_OPTS`. Network processes are rate-limited (`maxForks`) to
+labels; each profile overrides them. On SLURM, set `SIEVE_QUEUE` and
+`SIEVE_CLUSTER_OPTS`. Network processes are rate-limited (`maxForks`) to
 stay inside NCBI's unauthenticated limits.
 
 ## A stage that does not exist
@@ -166,7 +166,7 @@ SRA FASTQ into `${params.datadir}/raw/sra/`, and the DAG stops there: no
 process maps, assembles or thresholds those reads. The library × lineage
 response, and the distinction between an assay-tested negative and an
 `unassessable` cell that gate G3 checks, both come from the published
-deposit's screening metadata rather than from reads EvoNexus processed itself.
+deposit's screening metadata rather than from reads Sieve processed itself.
 
 Reconstructing detections independently would mean adding a reference-panel
 build, a mapping step, and explicit depth and coverage-breadth thresholds —

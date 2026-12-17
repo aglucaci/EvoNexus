@@ -2,7 +2,7 @@
 
 ## Ground rules
 
-EvoNexus is a research pipeline whose conclusions depend on its data handling
+Sieve is a research pipeline whose conclusions depend on its data handling
 being correct. Three rules are not negotiable, and the tests enforce them:
 
 1. **Unknown is not zero.** Habitat, host species and detection status each
@@ -22,7 +22,7 @@ description, not just passing tests.
 
 ```bash
 conda env create -f environment.yml
-conda activate evonexus
+conda activate sieve
 PYTHONPATH=scripts python -m pytest tests -q
 nextflow run . -profile test
 ```
@@ -32,8 +32,8 @@ nextflow run . -profile test
 - Python 3.11+, type hints on public functions, `ruff` clean.
 - Every analysis step takes explicit paths and writes a `RunRecord`.
 - Configuration belongs in `config/*.yaml`, never hard-coded in a script.
-- New canonical columns go in `evonexus.core.schema` first; the data
-  dictionary is generated from it (`evonexus.cli schema --markdown`).
+- New canonical columns go in `sieve.core.schema` first; the data
+  dictionary is generated from it (`sieve.cli schema --markdown`).
 - Nextflow processes stay thin: one CLI subcommand, no analysis logic in
   Groovy.
 

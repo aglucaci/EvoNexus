@@ -1,4 +1,4 @@
-# EvoNexus — registry of public data sources.
+# Sieve — registry of public data sources.
 #
 # Nothing in this file is downloaded implicitly. The acquisition workflow reads
 # this registry, resolves each source to a concrete file list, records a
@@ -9,63 +9,100 @@
 #   processed  -> small processed tables, metadata, alignments, trees
 #   reads      -> bulk FASTQ / SRA runs (only in mode `raw_reads`)
 #   reference  -> GenBank / nucleotide reference sequences
+#
+# ---------------------------------------------------------------------------
+# Why this registry points at rodents and not bats
+# ---------------------------------------------------------------------------
+# The primary dataset was BtCN-Virome (Yan et al. 2025, Figshare
+# 10.6084/m9.figshare.24515056). On 2026-12-17 its deposit was retrieved and
+# inspected. Its entire ecological-modelling metadata is a single 8,014-byte
+# zip holding three text files: 98 pool x tissue rows in `total.txt`, 27 in
+# `intestine.txt`, 25 in `lung.txt`. The columns are a pool code, one
+# aggregate viral count (`tvs` / `tv`), climate and land-cover covariates, and
+# a bat family. Searched for `virus`, `viral`, `lineage`, `votu`, `depth`,
+# `read`, `habitat`, `settle`, `urban` and `wild`: every one absent.
+#
+# That deposit therefore supports a pool-level regression of viral richness on
+# climate — which is what the source paper did — and cannot support this
+# pipeline, which needs a library x lineage cell with a three-state response.
+# There is no detection matrix at any granularity, no per-library sequencing
+# depth, and no settlement-versus-wild label.
+#
+# Xin et al. 2025 supplies what BtCN-Virome does not: 2,408 unpooled
+# per-tissue libraries (verified against SRA), host species resolved per
+# animal by cox1 barcoding, and a published 76 x 653 pathogen-by-individual
+# RPM matrix in which 97.7% of the 49,628 cells are explicit zeros, screened
+# against one common panel.
 
 schema_version: 1
 
 sources:
 
-  btcn_virome_figshare:
+  # -------------------------------------------------------------------------
+  # PRIMARY — Xin et al. 2025, small-mammal infectome of Guangdong
+  # -------------------------------------------------------------------------
+  xin2025_data_tables:
+    tier: processed
+    enabled: true
+    kind: github_repo
+    title: "Published analysis tables, Xin et al. 2025 small-mammal infectome"
+    owner: XinGY29
+    repo: Infectome-Analysis-of-Small-Mammals-in-Southern-China
+    # Pinned. A branch name is not a reproducible identifier; re-pin
+    # deliberately and record it in the changelog when updating.
+    ref: "7510dc3f3cb1d0bd1df36355c2659af47e39cc73"
+    path: data
+    include_suffixes: [".csv", ".tsv", ".txt"]
+    doi: "10.1038/s41467-025-66462-9"
+    citation: >-
+      Xin G, Wang D, Zhang X, ... Deng Z, Shi M (2025). Infectome analysis of
+      small mammals in Southern China reveals pathogen ecology and emerging
+      risks. Nature Communications 16:11299.
+    license: "Check the repository; the article is open access, the repo carries no explicit licence file."
+    expect:
+      # fig2_RPM_Table.csv was retrieved and inspected on 2026-12-17:
+      # 77 rows x 654 columns = 76 pathogens x 653 individuals,
+      # 48,464 of 49,628 cells explicit zeros.
+      detection_matrix_with_zeros: true
+      per_library_depth: false        # recoverable from SRA RunInfo, not here
+      host_species_per_library: true
+      habitat_label: unknown          # site-level in the paper; per-animal unconfirmed
+    notes: >-
+      The matrix is keyed by individual animal, not by the 2,408 tissue
+      libraries. Mapping individuals to libraries, and joining per-run depth
+      from SRA RunInfo, is harmonization work — not something the inventory
+      may assume. The matrix covers 653 of 858 reported animals; the exclusion
+      rule is undetermined and must be resolved before modelling.
+
+  sra_prjna1238520:
+    tier: reads
+    enabled: true
+    kind: sra_bioproject
+    accession: PRJNA1238520
+    title: "Xin et al. 2025 small-mammal metatranscriptomes"
+    runinfo_only_in_processed_mode: true
+    notes: >-
+      Verified 2026-12-17: 2,408 runs, matching the reported one-library-per-
+      tissue-per-animal design. RunInfo is the source of the per-library
+      sequencing depth the detection model needs, and of the run-to-library
+      mapping.
+
+  figshare_xin2025_sequences:
     tier: processed
     enabled: true
     kind: figshare
-    title: "BtCN-Virome processed compendium (Yan et al. 2025)"
-    doi: "10.6084/m9.figshare.24515056"
-    article_id: 24515056
-    api_endpoint: "https://api.figshare.com/v2/articles/24515056"
-    citation: >-
-      Yan et al. (2025). A compendium of 8,176 bat RNA viral metagenomes
-      reveals ecological drivers and circulation dynamics.
-    license: "See Figshare deposit; verify before redistribution."
+    title: "Reference sequences and phylogenetic trees, Xin et al. 2025"
+    doi: "10.6084/m9.figshare.28087307"
+    article_id: 28087307
+    api_endpoint: "https://api.figshare.com/v2/articles/28087307"
+    license: "No licence declared on the deposit; verify before redistribution."
     expect:
-      # The pipeline does NOT assume these exist. It inventories whatever the
-      # deposit actually contains and reports which expectations were met.
-      metadata_tables: true
-      library_virus_matrix: unknown
       alignments: unknown
-      trees: unknown
+      trees: true
     notes: >-
-      The published study reports 4,143 bats, 40 bat species, 52 locations and
-      363 sequencing libraries. The 363 libraries define the observation unit
-      for library-level modelling.
-
-  sra_prjna862267:
-    tier: reads
-    enabled: true
-    kind: sra_bioproject
-    accession: PRJNA862267
-    title: "BtCN-Virome metatranscriptomes (part 1)"
-    runinfo_only_in_processed_mode: true
-
-  sra_prjna997461:
-    tier: reads
-    enabled: true
-    kind: sra_bioproject
-    accession: PRJNA997461
-    title: "BtCN-Virome metatranscriptomes (part 2)"
-    runinfo_only_in_processed_mode: true
-
-  sra_prjna929070:
-    tier: reads
-    enabled: true
-    kind: sra_bioproject
-    accession: PRJNA929070
-    title: "Independent individual-bat dataset (secondary evaluation)"
-    runinfo_only_in_processed_mode: true
-    role: secondary_evaluation
-    caveat: >-
-      Used to ask whether host-sharing summaries remain interpretable without
-      pooled sequencing. It is NOT an independent replication of the
-      settlement-versus-wild habitat contrast.
+      Two tar archives, verified 2026-12-17: 'phylogenetic trees.tar' (11.1 MB)
+      and 'Reference sequences.tar' (1.0 MB). Feeds the evolutionary
+      subworkflow and the A3 feasibility audit.
 
   genbank_viral_homologs:
     tier: reference
@@ -74,6 +111,58 @@ sources:
     query_file: config/genbank_queries.txt
     title: "GenBank homologs for viral evolutionary analyses"
     batch_size: 200
+    # Per-query cap on esearch. A query that reaches it is flagged in the run
+    # record as truncated: esearch does not return a random sample, so a capped
+    # result is a biased subset, not a smaller one. Raise it, or narrow the
+    # query, rather than reading a capped set as complete.
+    retmax_per_query: 1000
+    notes: >-
+      Xin et al. deposited PV605111-PV605345. Homologs beyond that range are
+      resolved from the queries file so that selection analyses are not limited
+      to a single study's sequences.
+
+  # -------------------------------------------------------------------------
+  # MIRRORS AND ALTERNATIVES — described, not fetched
+  # -------------------------------------------------------------------------
+  cngb_cnp0004378:
+    tier: reads
+    enabled: false
+    kind: manual
+    accession: CNP0004378
+    title: "CNGB mirror of the Xin et al. 2025 reads"
+    note: >-
+      Same reads as PRJNA1238520. No acquisition handler: CNGB is not an NCBI
+      or Figshare endpoint. Listed so the alternative is discoverable if SRA
+      is unreachable.
+
+  he2022_game_animals:
+    tier: processed
+    enabled: false
+    kind: manual
+    title: "He et al. 2022 game-animal virome (candidate pooling comparison)"
+    doi: "10.1016/j.cell.2022.02.014"
+    note: >-
+      239 pooled libraries; Table S2 is described as RPM per viral species per
+      library. If its zeros prove explicit, it would serve as the pooled-design
+      counterpart to Xin et al.'s unpooled libraries — the role the
+      individual-bat dataset played in the bat version of this study, inverted.
+      Not enabled: the table has not been inspected, so nothing here may
+      assume it.
+
+  btcn_virome_figshare:
+    tier: processed
+    enabled: false
+    kind: figshare
+    title: "BtCN-Virome (Yan et al. 2025) — former primary, retired"
+    doi: "10.6084/m9.figshare.24515056"
+    article_id: 24515056
+    api_endpoint: "https://api.figshare.com/v2/articles/24515056"
+    note: >-
+      Retired 2026-12-17 after inspection: the deposit carries no library x
+      lineage detections, no per-library depth and no habitat label (see the
+      header of this file). Kept disabled rather than deleted so the reason is
+      discoverable, and so a future deposit version can be re-checked rather
+      than re-litigated.
 
 # Environmental covariate products are opt-in. They are only joined when the
 # source metadata carries geographic/temporal resolution that supports them.
@@ -88,7 +177,7 @@ environmental:
     note: "Place pre-extracted per-site covariates in data/external/land_cover/."
 
 http:
-  user_agent: "EvoNexus/0.1 (reproducible research pipeline)"
+  user_agent: "Sieve/0.1 (reproducible research pipeline)"
   max_retries: 5
   backoff_seconds: 2.0
   timeout_seconds: 120

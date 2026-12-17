@@ -1,4 +1,4 @@
-# EvoNexus — figure and table specifications.
+# Sieve — figure and table specifications.
 #
 # Each figure declares the analysis artifacts it requires. If a required input
 # is missing, the figure is emitted as an explicit "not generated" placeholder
@@ -47,7 +47,7 @@ figures:
 
   Figure3:
     title: "Posterior cross-host connectivity"
-    question: "Which bat host species are expected to co-detect the same viral lineages under a common sampling design?"
+    question: "Which host species are expected to co-detect the same viral lineages under a common sampling design?"
     panels:
       - {id: a, name: "Host-virus bipartite structure of modelled detections"}
       - {id: b, name: "Posterior expected co-detection matrix C_ij"}

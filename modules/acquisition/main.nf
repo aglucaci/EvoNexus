@@ -24,7 +24,7 @@ process ACQUIRE_DATA {
     def synthetic = params.synthetic ? '--synthetic' : ''
     def offline   = params.offline   ? '--offline'   : ''
     """
-    python -m evonexus.cli acquire \\
+    python -m sieve.cli acquire \\
         --out-dir acquisition \\
         --mode ${params.acquisition_mode} \\
         --seed ${params.seed} \\

@@ -42,13 +42,13 @@ jobs:
           PYTHONPATH: scripts
           MPLBACKEND: Agg
           OMP_NUM_THREADS: '1'
-        run: pytest tests -q --cov=scripts/evonexus --cov-report=term-missing
+        run: pytest tests -q --cov=scripts/sieve --cov-report=term-missing
 
       - name: Data dictionary is up to date
         env:
           PYTHONPATH: scripts
         run: |
-          python -m evonexus.cli schema --markdown /tmp/DATA_DICTIONARY.md
+          python -m sieve.cli schema --markdown /tmp/DATA_DICTIONARY.md
           diff -u docs/DATA_DICTIONARY.md /tmp/DATA_DICTIONARY.md
 
   integration:

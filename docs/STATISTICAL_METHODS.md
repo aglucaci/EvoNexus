@@ -45,7 +45,7 @@ $$
 | $\alpha$ | Intercept |
 | $a_{f(v)}, a_v$ | Viral family and lineage varying intercepts |
 | $\beta_U U_l$ | Habitat: settlement (1) versus wild (0) |
-| $b_{h(l)}$ | Bat host species |
+| $b_{h(l)}$ | Host species |
 | $\kappa_{h(l),f(v)}$ | Shrinkage-regularized host × viral family interaction |
 | $c_{t(l)}$ | Tissue group |
 | $g_{r(l)}, s_{\mathrm{batch}(l)}$ | Sampling site and sequencing batch |
@@ -87,7 +87,7 @@ comparisons are well defined.
 | M5 | + host phylogenetic covariance | Does host relatedness explain host effects? |
 
 M4 is fitted only when ecological covariates cover enough modelled cells; M5
-only when a bat phylogeny is supplied. An unmet requirement is recorded as a
+only when a host phylogeny is supplied. An unmet requirement is recorded as a
 skipped model, not silently dropped.
 
 ## 4. Priors
@@ -191,8 +191,103 @@ Two nulls:
    *within* habitat and site, preserving where and how much was sequenced
    while destroying the host–lineage association.
 
-Connectivity is also related to host phylogenetic distance when a bat
+Connectivity is also related to host phylogenetic distance when a host
 phylogeny is supplied; otherwise that panel is marked not generated.
+
+## 7a. Lineage-level evolutionary meta-regression
+
+Aim 3 asks whether viral lineages with broader host association carry
+different evolutionary signatures. It is a **second stage**, fitted on
+lineage-level posterior summaries — **not** a term added to the detection
+likelihood of §2.
+
+### Why it is not in the detection model
+
+A lineage has usable evolutionary features *because* it was detected often
+enough to yield homologous coding sequence. Sequence availability is
+therefore downstream of the response. Adding a sequence-derived covariate to
+$\mathrm{logit}(p_{lv})$ conditions on a collider: it would inflate apparent
+explanatory power and corrupt the habitat contrast and the connectivity
+estimates that depend on the same fit. The model ladder of §3 therefore ends
+at M5, and evolutionary features never enter it.
+
+### The second stage
+
+For each lineage $v$ that passed the audit of §7b, take from the Stage-1
+posterior a host-breadth or connectivity summary $\psi_v$ with its posterior
+standard deviation $\tau_v$, and from the evolutionary subworkflow a feature
+vector $x_v$ (mean pairwise divergence, number of sites under selection where
+licensed, alignment-level summaries). Then:
+
+$$\psi_v \sim \mathcal{N}(\mu_v, \tau_v^2), \qquad
+\mu_v = \mu_0 + \boldsymbol\lambda^\top x_v + \boldsymbol\phi^\top z_v + \epsilon_v$$
+
+with $\epsilon_v \sim \mathcal{N}(0, \sigma_v^2)$ for residual lineage
+heterogeneity. Stage-1 uncertainty enters through $\tau_v$ rather than being
+discarded by treating $\psi_v$ as a known quantity.
+
+$z_v$ carries the **eligibility covariates** — the lineage's detection count,
+number of contributing sequences and host-metadata completeness — because
+lineages differ systematically in how they qualified. Omitting them would let
+the sampling process that decided which lineages have sequence masquerade as
+an evolutionary association.
+
+**This stage is descriptive.** It does not establish that evolutionary
+constraint causes host breadth, nor the reverse; both are compatible with the
+same association, as is a third variable such as sequencing attention paid to
+notable families.
+
+## 7b. The A3 feasibility audit
+
+Whether §7a is answerable is a fact about the data, so the rule that decides
+it is prespecified in [`config/evolution.yaml`](../config/evolution.yaml)
+under `a3_audit`, and it is evaluated **before any selection test runs**.
+
+Ordering in the evolutionary subworkflow:
+
+```
+select sequences → align → screen recombination → infer tree → eligibility gate
+      → AUDIT (counts, verdict, artifacts written)
+      → selection tests, only if the audit licensed them
+```
+
+| Quantity counted | Per candidate lineage |
+| --- | --- |
+| Independent homologous coding sequences | from sequence selection |
+| Well-covered alignment columns after recombination screening | from the alignment gate |
+| Mean pairwise divergence | must fall inside the §7b band, neither uninformative nor saturated |
+| Distinct **resolved** host species | pooled and unresolved libraries never contribute a species |
+| Host-metadata completeness | fraction of positive libraries with a named host |
+
+**Decision rule (default).** A lineage qualifies if it passed the selection
+eligibility gate *and* has at least `min_hosts_per_lineage` (2) distinct
+resolved hosts. If at least `min_eligible_lineages` (8) qualify, the run takes
+
+- **Path A — eco-evolutionary.** Selection analyses run as specified; §7a is
+  a substantive result.
+
+otherwise
+
+- **Path B — eco-phylogenetic.** `on_path_b: withhold_selection` means no
+  selection numbers are produced at all, following the repository's rule that
+  an excluded analysis yields no numbers rather than numbers with a caveat.
+  The evolutionary result is phylogenetic structure, and the shortfall is
+  reported as a quantitative limit on what the data support.
+
+**Artifacts.** `a3_audit.parquet` (per-lineage counts and flags, carried into
+Supplementary Table 4), `a3_audit.json` (verdict, rule as applied, counts,
+shortfalls) and `a3_audit.md` (readable report). The verdict is also embedded
+in `evolution_status.json` and stated in the Figure 4 legend, so no artifact
+that touches selection can appear without naming the path that produced it.
+
+Changing the thresholds after seeing a run's selection results is a protocol
+deviation and should be recorded as one. Writing the rule into versioned
+configuration, and evaluating it before the tests exist, is what stops Path B
+from becoming a post-hoc rescue of Path A.
+
+**What passing does not establish.** A lineage-wide dN/dS is not a measure of
+host switching. Selection claims stay anchored to individual homologous genes
+and to the comparisons the topology actually supports.
 
 ## 8. Predictive validation
 
@@ -207,7 +302,7 @@ site and batch random effects are integrated over their estimated population
 distributions, never estimated from the held-out observations** — estimating
 them would leak the answer and overstate generalization.
 
-**Independent comparison:** the individual-bat dataset (PRJNA929070) is used
+**Independent comparison:** the individual-animal dataset (PRJNA929070) is used
 to ask whether host-sharing summaries remain interpretable without pooled
 sequencing. It is not presented as an independent validation of the habitat
 contrast.

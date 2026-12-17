@@ -1,4 +1,4 @@
-# EvoNexus — priors for the hierarchical detection model.
+# Sieve — priors for the hierarchical detection model.
 #
 # All continuous predictors are standardized (mean 0, sd 1) on the modelled
 # subset before fitting, so these priors are on the standardized scale. The

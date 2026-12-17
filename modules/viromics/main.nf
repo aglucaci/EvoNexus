@@ -21,7 +21,7 @@ process CREATE_MATRIX {
     script:
     def synthetic = params.synthetic ? '--synthetic' : ''
     """
-    python -m evonexus.cli matrix \\
+    python -m sieve.cli matrix \\
         --processed-dir ${processed} \\
         --out-dir matrix \\
         --resolution ${resolution} ${synthetic}

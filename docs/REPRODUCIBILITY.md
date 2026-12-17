@@ -33,7 +33,7 @@ Pin with `environment.yml`. The exact versions used by a run are in every run
 record and in the report:
 
 ```bash
-PYTHONPATH=scripts python -m evonexus.cli engines
+PYTHONPATH=scripts python -m sieve.cli engines
 ```
 
 Containers (`-profile docker` or `-profile singularity`) pin external tools:
@@ -63,7 +63,7 @@ To rerun:
 
 ```bash
 git checkout <release-tag>
-conda env create -f environment.yml && conda activate evonexus
+conda env create -f environment.yml && conda activate sieve
 nextflow run . -profile processed -params-file <the params.yaml from the release>
 ```
 

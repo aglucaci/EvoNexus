@@ -1,10 +1,10 @@
-# EvoNexus runtime environment.
-#   conda env create -f environment.yml && conda activate evonexus
+# Sieve runtime environment.
+#   conda env create -f environment.yml && conda activate sieve
 #
 # PyMC/ArviZ are the intended sampling engine. Without them the pipeline still
 # runs on its built-in Polya-Gamma Gibbs sampler, which is recorded in every
 # artifact — but published results should use PyMC/NUTS.
-name: evonexus
+name: sieve
 channels:
   - conda-forge
   - bioconda

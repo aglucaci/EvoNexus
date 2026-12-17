@@ -20,7 +20,7 @@ process HARMONIZE_METADATA {
     def synthetic = params.synthetic ? '--synthetic' : ''
     def overrides = params.mapping_overrides ? "--overrides ${params.mapping_overrides}" : ''
     """
-    python -m evonexus.cli harmonize \\
+    python -m sieve.cli harmonize \\
         --inventory ${inventory} \\
         --raw-dir ${raw} \\
         --out-dir processed \\
@@ -42,7 +42,7 @@ process RUN_QC_GATES {
     def synthetic = params.synthetic ? '--synthetic' : ''
     def strict    = params.fail_on_critical_gate ? '--fail-on-critical' : ''
     """
-    python -m evonexus.cli qc \\
+    python -m sieve.cli qc \\
         --processed-dir ${processed} \\
         --out-dir qc ${synthetic} ${strict}
     """

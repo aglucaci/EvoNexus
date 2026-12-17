@@ -26,7 +26,7 @@ process FIT_MODEL {
     def hostcov   = !host_covariance.name.startsWith('NO_') ? "--host-covariance ${host_covariance}" : ''
     def truth_arg = !truth.name.startsWith('NO_') ? "--truth ${truth}" : ''
     """
-    python -m evonexus.cli bayesian \\
+    python -m sieve.cli bayesian \\
         --frame ${frame} \\
         --out-dir bayesian \\
         --models ${models} \\
@@ -55,7 +55,7 @@ process COMPUTE_CONNECTIVITY {
     def synthetic = params.synthetic ? '--synthetic' : ''
     def hostcov   = !host_covariance.name.startsWith('NO_') ? "--host-covariance ${host_covariance}" : ''
     """
-    python -m evonexus.cli connectivity \\
+    python -m sieve.cli connectivity \\
         --posterior-dir ${bayesian} \\
         --model ${params.primary_model} \\
         --frame ${frame} \\
@@ -80,7 +80,7 @@ process CROSS_VALIDATE {
     def groups    = params.cv_group_columns.join(' ')
     def synthetic = params.synthetic ? '--synthetic' : ''
     """
-    python -m evonexus.cli validate \\
+    python -m sieve.cli validate \\
         --frame ${frame} \\
         --out-dir validation \\
         --posterior-dir ${bayesian} \\

@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from evonexus.bayesian.checks import prior_predictive_check
-from evonexus.bayesian.contrast import habitat_contrast, standardized_predictions
-from evonexus.bayesian.design import build_design, design_matrix
-from evonexus.bayesian.diagnostics import (
+from sieve.bayesian.checks import prior_predictive_check
+from sieve.bayesian.contrast import habitat_contrast, standardized_predictions
+from sieve.bayesian.design import build_design, design_matrix
+from sieve.bayesian.diagnostics import (
     compare_models,
     convergence_report,
     ess,
@@ -17,10 +17,10 @@ from evonexus.bayesian.diagnostics import (
     psis_loo,
     rhat,
 )
-from evonexus.bayesian.fit import fit_model
-from evonexus.bayesian.predict import PosteriorPredictor, expit
-from evonexus.core.config import load_config, resolve_variant
-from evonexus.quantify.matrix import apply_restriction
+from sieve.bayesian.fit import fit_model
+from sieve.bayesian.predict import PosteriorPredictor, expit
+from sieve.core.config import load_config, resolve_variant
+from sieve.quantify.matrix import apply_restriction
 
 SAMPLER = {"draws": 120, "tune": 120, "chains": 2, "seed": 11}
 

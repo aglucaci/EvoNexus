@@ -1,22 +1,22 @@
-# EvoNexus runtime image.
+# Sieve runtime image.
 #
 # The `docker` and `singularity` profiles both point at a single image,
 # because RUN_EVOLUTION shells out to MAFFT, IQ-TREE 2 and HyPhy and must find
 # all three on PATH alongside the Python package.
 #
-#   docker build -t ghcr.io/aglucaci/evonexus:0.1.0 .
-#   docker push  ghcr.io/aglucaci/evonexus:0.1.0
+#   docker build -t ghcr.io/aglucaci/sieve:0.1.0 .
+#   docker push  ghcr.io/aglucaci/sieve:0.1.0
 #
 # Until that image is pushed to a registry you can reach, run the container
 # profiles against a local build or override the tag:
 #
-#   nextflow run . -profile full,singularity --container my/evonexus:dev
+#   nextflow run . -profile full,singularity --container my/sieve:dev
 #
 FROM mambaorg/micromamba:1.5.8
 
-LABEL org.opencontainers.image.title="EvoNexus" \
-      org.opencontainers.image.description="Evolutionary and ecological networks of viral host sharing in bats" \
-      org.opencontainers.image.source="https://github.com/aglucaci/EvoNexus" \
+LABEL org.opencontainers.image.title="Sieve" \
+      org.opencontainers.image.description="Evolutionary and ecological networks of viral host sharing in small mammals" \
+      org.opencontainers.image.source="https://github.com/aglucaci/Sieve" \
       org.opencontainers.image.licenses="MIT"
 
 USER root

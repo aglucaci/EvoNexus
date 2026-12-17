@@ -1,10 +1,10 @@
 #!/usr/bin/env nextflow
 /*
- * EvoNexus — evolutionary and ecological networks of viral host sharing.
+ * Sieve — evolutionary and ecological networks of viral host sharing.
  *
  * The pipeline is deliberately gated. Data provenance and sample
  * harmonization are validated before any Bayesian model runs, because an
- * incorrect relationship between an SRA run, a sequencing library, a bat
+ * incorrect relationship between an SRA run, a sequencing library, an animal
  * species and a viral lineage would invalidate every downstream estimate.
  *
  *   discovery -> harmonize -> QC gates -> [pass] -> inference -> manuscript
@@ -28,14 +28,14 @@ include { MANUSCRIPT }   from './workflows/manuscript.nf'
 def helpMessage() {
     log.info """
     ===========================================================================
-    EvoNexus ${workflow.manifest.version}
+    Sieve ${workflow.manifest.version}
     ===========================================================================
 
     Usage:
       nextflow run . -profile test
       nextflow run . -profile laptop
       nextflow run . -profile processed --acquisition_mode processed_only
-      nextflow run . -profile full,singularity --host_newick data/external/bats.nwk
+      nextflow run . -profile full,singularity --host_newick data/external/hosts.nwk
       nextflow run . -profile evolution --sequences data/external/viral.fasta
       nextflow run . -profile manuscript
 
@@ -63,7 +63,7 @@ def helpMessage() {
       --engine                  auto | pymc_nuts | polya_gamma_gibbs
       --draws --tune --chains --seed
       --sequences               Viral FASTA for the evolution workflow
-      --host_newick             Bat phylogeny enabling model M5
+      --host_newick             Host phylogeny enabling model M5
       --outdir                  Results directory
 
     Outputs map to the manuscript as:
@@ -87,12 +87,12 @@ workflow {
     else if (params.mode == 'manuscript') {
         // Regenerate figures, tables and legends from existing results.
         // No acquisition, no sampling.
-        log.info "EvoNexus ${workflow.manifest.version} · manuscript mode · outdir: ${params.outdir}"
+        log.info "Sieve ${workflow.manifest.version} · manuscript mode · outdir: ${params.outdir}"
         MANUSCRIPT(Channel.fromPath(params.outdir, type: 'dir', checkIfExists: true))
     }
     else {
         log.info """
-        EvoNexus ${workflow.manifest.version}  ·  mode=${params.mode}  ·  \
+        Sieve ${workflow.manifest.version}  ·  mode=${params.mode}  ·  \
 synthetic=${params.synthetic}  ·  engine=${params.engine}
         outdir: ${params.outdir}
         """.stripIndent()
@@ -114,7 +114,7 @@ synthetic=${params.synthetic}  ·  engine=${params.engine}
             --acquisition_mode raw_reads is not supported for analysis.
 
             DOWNLOAD_READS retrieves FASTQ from SRA, but no process consumes
-            it: EvoNexus has no read-mapping or detection-reconstruction
+            it: Sieve has no read-mapping or detection-reconstruction
             stage, so a raw_reads run produces exactly the same results as
             processed_only after a far larger download.
 

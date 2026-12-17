@@ -10,14 +10,14 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from evonexus.core.config import load_config, resolve_variant
-from evonexus.core.schema import (
+from sieve.core.config import load_config, resolve_variant
+from sieve.core.schema import (
     CANONICAL_SCHEMAS,
     SchemaError,
     check_foreign_keys,
     validate_table,
 )
-from evonexus.harmonize.mapping import resolve_mapping
+from sieve.harmonize.mapping import resolve_mapping
 
 
 # ---------------------------------------------------------------------------

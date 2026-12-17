@@ -1,12 +1,73 @@
 # Changelog
 
-All notable changes to EvoNexus are recorded here. The format follows
+All notable changes to Sieve are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **The project is now called Sieve** (was EvoNexus). The Python package is
+  `sieve`, the CLI entry point is `sieve`, and `scripts/evonexus/` moved to
+  `scripts/sieve/`. The name is the method: successive meshes that keep only
+  what survives standardization. Logo added to the README, light and dark.
+- **The primary dataset is now rodents, not bats.** BtCN-Virome (Yan et al.
+  2025) was retrieved and inspected: its entire ecological metadata is three
+  text files of 98 pool-tissue rows whose response is a single aggregate viral
+  count. No library x lineage detections, no per-library depth, no habitat
+  label. It cannot support a three-state detection model, and is retained in
+  the registry as `enabled: false` with the finding recorded rather than
+  deleted. The primary dataset is Xin et al. 2025 (Nat Commun 16:11299):
+  2,408 unpooled per-tissue libraries and a published 76 x 653 detection
+  matrix in which 97.7% of cells are explicit zeros. See `docs/DATA_SOURCES.md`.
+- **Habitat is now three categories, and the contrast pair is configurable.**
+  `settlement` / `agricultural` / `wild`, with the primary pair set by
+  `habitat_contrast` in `config/viral_filters.yaml`. Xin et al. distinguishes
+  residential from agricultural land; both are human-modified, so that pairing
+  estimates a human-modification gradient and NOT a settlement-versus-wild
+  difference. Previously `quantify/matrix.py` hard-coded the pair, which would
+  have dropped every agricultural library as "unclassified" without comment.
+- Host prose throughout the pipeline is taxon-neutral; "bat" now appears only
+  in the two files that document why the dataset changed.
+- CI runs the test profile through the real Nextflow DAG on both the declared
+  minimum (23.10.1) and the current stable release, and asserts the shape of
+  the published tree. Previously it only ran `nextflow run . --help` on the
+  pinned minimum, which is why none of the above was caught.
+- Dropped `INVENTORY_SOURCES` and `BUILD_REFERENCE`: acquisition already
+  writes the inventory, and the viral catalog is harmonization's
+  `processed/viruses.*`.
+- Manuscript prose is no longer tracked (`manuscript/` is ignored). The last
+  tracked revision remains in history.
+
+### Added
+- **A3 feasibility audit** (`scripts/sieve/evolution/audit.py`). A prespecified
+  Path A / Path B rule evaluated *before* any selection test, so that the
+  decision to run selection analyses is not made after seeing their results.
+  Emits `a3_audit.parquet`, `.json` and `.md`, and the verdict is carried into
+  the Figure 4 legend and Table S4. Documented as 7b in
+  `docs/STATISTICAL_METHODS.md`.
+- `github_repo` acquisition handler. Resolves and records the commit SHA
+  before downloading, and warns when `ref` is a moving branch.
+- `config/genbank_queries.txt`, populated from the 76 pathogens actually
+  present in the rodent dataset. Every query was validated against NCBI before
+  being committed; four draft taxids were wrong, one of them resolving to a
+  soil bacterium rather than Arteriviridae.
+- `Hantaviridae`, `Arenaviridae`, `Sedoreoviridae` and `Spinareoviridae` added
+  to the eligible families. *Orthohantavirus seoulense* is among the most
+  significant rodent-borne zoonoses and was previously excluded from the model
+  before it could reach the likelihood.
+
 ### Fixed
+- The GenBank queries file was fed directly to `efetch?id=`, so only literal
+  accessions could ever resolve and `genbank_search` was never called. Lines
+  are now classified as accession ranges, accessions or Entrez queries, and
+  queries are resolved to UIDs first, so the run record states how many records
+  each line matched. A query that reaches `retmax_per_query` is flagged as
+  truncated, since esearch does not return a random sample and a capped result
+  is a biased subset rather than a smaller one.
+- `a3_verdict()` returned a DataFrame nested inside an otherwise
+  JSON-serializable dict; it now returns `(verdict, table)`.
+- Host breadth counted `"mixed"` and `"unknown"` as distinct host species.
 - Nextflow strict syntax (25.10+). The pipeline failed to compile on current
   releases: `include` inside a workflow body, `return` in a workflow, and
   `workflow.onComplete` as a script-level statement are all rejected by the
@@ -26,15 +87,6 @@ All notable changes to EvoNexus are recorded here. The format follows
 - Removed config selectors for processes that do not exist
   (`ALIGN_SEQUENCES`, `INFER_PHYLOGENY`, `TEST_SELECTION`); the evolutionary
   tools all run inside `RUN_EVOLUTION`.
-
-### Changed
-- CI runs the test profile through the real Nextflow DAG on both the declared
-  minimum (23.10.1) and the current stable release, and asserts the shape of
-  the published tree. Previously it only ran `nextflow run . --help` on the
-  pinned minimum, which is why none of the above was caught.
-- Dropped `INVENTORY_SOURCES` and `BUILD_REFERENCE`: acquisition already
-  writes the inventory, and the viral catalog is harmonization's
-  `processed/viruses.*`.
 
 ## [0.1.0] — 2026-11-08
 

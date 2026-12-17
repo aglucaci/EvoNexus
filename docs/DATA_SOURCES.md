@@ -5,40 +5,119 @@ Nothing is downloaded implicitly: the acquisition step resolves each source to
 a concrete file list, records a manifest with checksums, and only then
 retrieves it.
 
-## Primary dataset — BtCN-Virome
+## Why this pipeline no longer uses BtCN-Virome
 
-**Yan et al. (2025).** *A compendium of 8,176 bat RNA viral metagenomes
-reveals ecological drivers and circulation dynamics.*
+The primary dataset was BtCN-Virome (Yan et al. 2025, Figshare
+[10.6084/m9.figshare.24515056](https://doi.org/10.6084/m9.figshare.24515056)).
+On 2026-12-17 the deposit was retrieved and inspected. It holds five files;
+the only one carrying ecological metadata is an 8,014-byte zip containing
+three text files:
 
-The study reports 4,143 bats, 40 bat species, 52 locations and **363
-sequencing libraries**. The 363 libraries — not the number of animals and not
-the number of assembled viral sequences — define the observation structure for
-library-level modelling. Verify these figures against the publication before
-submission; the pipeline reports whatever the files actually contain.
+| File | Rows | A row is |
+| --- | --- | --- |
+| `total.txt` | 98 | one pool × tissue |
+| `intestine.txt` | 27 | one pool |
+| `lung.txt` | 25 | one pool |
+
+Their columns are a pool code, **one aggregate viral count** (`tvs` / `tv`),
+climate and land-cover covariates, and a bat family. Every header in all three
+files was searched for `virus`, `viral`, `lineage`, `votu`, `depth`, `read`,
+`habitat`, `settle`, `urban` and `wild`. **All absent.**
+
+That deposit supports a pool-level regression of viral richness on climate —
+which is what the source paper did. It cannot support this pipeline, which
+needs a library × lineage cell carrying a three-state response. There is no
+detection matrix at any granularity, no per-library sequencing depth, and no
+settlement-versus-wild label.
+
+The source is kept in `datasets.yaml` as `enabled: false` rather than deleted,
+so the finding is discoverable and a future deposit version can be re-checked
+rather than re-argued.
+
+## Primary dataset — Xin et al. 2025, small-mammal infectome
+
+**Xin G, Wang D, Zhang X, … Deng Z, Shi M (2025).** *Infectome analysis of
+small mammals in Southern China reveals pathogen ecology and emerging risks.*
+Nature Communications 16:11299. DOI
+[10.1038/s41467-025-66462-9](https://doi.org/10.1038/s41467-025-66462-9).
+
+858 animals across 9 small-mammal species in 6 genera (*Bandicota*, *Berylmys*,
+*Mus*, *Niviventer*, *Rattus*, *Suncus*), 9 regions of Guangdong, 2021–2022.
+**2,408 sequencing libraries — one per tissue per animal, unpooled.**
 
 | Data | Source | Retrieval |
 | --- | --- | --- |
-| Processed viral catalog | Figshare [10.6084/m9.figshare.24515056](https://doi.org/10.6084/m9.figshare.24515056) | Figshare API file manifest, then per-file download |
-| Ecological metadata | Same deposit | Discovered by inventory, not assumed |
-| Published alignments and trees | Same deposit | Retrieved and audited |
-| Raw metatranscriptomes | SRA [PRJNA862267](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA862267), [PRJNA997461](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA997461) | Entrez RunInfo is used; FASTQ is downloadable in `raw_reads` mode but unused |
-| Viral reference sequences | GenBank accessions from the publication | NCBI E-utilities, batched |
+| Published analysis tables | GitHub `XinGY29/Infectome-Analysis-of-Small-Mammals-in-Southern-China`, `data/` | Contents API at a **pinned commit**, then per-file download |
+| Sequencing run metadata | SRA [PRJNA1238520](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1238520) | Entrez RunInfo; FASTQ downloadable in `raw_reads` mode but unused |
+| Reference sequences and trees | Figshare [10.6084/m9.figshare.28087307](https://doi.org/10.6084/m9.figshare.28087307) | Figshare API file manifest |
+| Viral homologs | GenBank, queries in `config/genbank_queries.txt` | NCBI E-utilities, batched |
 
-**The pipeline does not assume the deposit contains a complete library ×
-lineage count matrix.** The inventory inspects what is there and reports
-whether a matrix can be built from the processed files or whether raw-read
-mapping is required (`expectations.verdict` in `inventory.json`).
+### What was verified, and what was not
 
-## Independent dataset — individual-bat sequencing
+**Verified by direct inspection, 2026-12-17:**
 
-| Data | Source | Role |
-| --- | --- | --- |
-| Individual-bat metatranscriptomes | SRA [PRJNA929070](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA929070) | Secondary evaluation |
+- `data/fig2_RPM_Table.csv` is **77 rows × 654 columns** — 76 pathogen
+  lineages × 653 individual animals. Of its 49,628 cells, **48,464 (97.7%)
+  are explicit zeros**. This is a real zero-inclusive detection matrix over a
+  common panel, which is what the three-state response requires.
+- SRA returns exactly **2,408 runs** for PRJNA1238520, matching the reported
+  one-library-per-tissue-per-animal design.
+- The Figshare deposit holds `phylogenetic trees.tar` (11.1 MB) and
+  `Reference sequences.tar` (1.0 MB).
 
-This dataset is used to ask whether host-sharing summaries remain
-interpretable without pooled sequencing. **It is not an independent
-replication of the settlement-versus-wild habitat contrast**, and the pipeline
-never presents it as one.
+**Not verified — resolve before modelling:**
+
+1. **The matrix is keyed by individual, not by library.** Mapping 653
+   individuals onto 2,408 tissue libraries is harmonization work the inventory
+   may not assume.
+2. **It covers 653 of 858 reported animals.** The exclusion rule is unknown.
+   An undocumented exclusion upstream of the model is exactly the kind of
+   sampling structure this pipeline exists to account for, so it cannot be
+   waved through.
+3. **Per-library sequencing depth is not in the deposit.** It is recoverable
+   from SRA RunInfo, and that join is required: the depth covariate is not
+   optional.
+4. **Habitat may be site-level only.** The paper tabulates agricultural versus
+   residential settings by site. Whether a per-animal habitat field exists in
+   the public tables is undetermined.
+
+### The habitat contrast changes meaning
+
+This is the most important consequence of the change of dataset, and it is a
+scientific one rather than a technical one.
+
+BtCN-Virome offered settlement versus wild. Xin et al. distinguishes
+**residential from agricultural** land. Both are human-modified. A contrast
+between them estimates a **human-modification gradient**, not a
+settlement-versus-wild difference, and the two are not interchangeable in any
+sentence of the manuscript.
+
+The pipeline therefore does not binarize habitat by assumption:
+
+- `config/metadata_mapping.yaml` carries **three** habitat categories —
+  `settlement`, `agricultural`, `wild` — because collapsing agricultural land
+  into either pole would silently change the estimand.
+- `config/viral_filters.yaml` names the pair the primary contrast uses, under
+  `habitat_contrast`. Libraries in any third category are excluded from the
+  primary model and counted in the exclusion ledger, never folded into a pole.
+- Whichever pair is configured must be the pair named in the manuscript's
+  estimand.
+
+## Pinning the GitHub source
+
+A branch name is not a reproducible identifier. `datasets.yaml` pins
+`ref` to a commit SHA, the acquisition step records the resolved commit in the
+manifest, and it warns if `ref` is left as `HEAD`, `main` or `master`.
+Subdirectories are listed but never descended into silently.
+
+## Candidate secondary dataset — not enabled
+
+He et al. 2022 (*Cell*, DOI 10.1016/j.cell.2022.02.014) reports 239 **pooled**
+libraries, with Table S2 described as RPM per viral species per library. If
+its zeros prove explicit it would serve as the pooled-design counterpart to
+Xin et al.'s unpooled libraries — the role an individual-animal dataset played
+in the bat version of this study, inverted. It is declared `enabled: false`
+because that table has not been inspected, and nothing here may assume it.
 
 ## Environmental covariates
 
@@ -52,25 +131,26 @@ modelled cells have a value.
 
 - `processed_only` (default) — processed tables, metadata, alignments, trees,
   plus SRA RunInfo (small, and it is what links runs to libraries).
-- `raw_reads` — additionally retrieves FASTQ via `prefetch`/`fasterq-dump`
-  with per-run checksums and resumable caching. **No analysis stage consumes
-  these files.** Reconstructing library-level detections against a consistent
-  reference catalog would need a mapping and thresholding stage that EvoNexus
-  does not implement; detections and assessability currently come from the
-  published deposit's own screening metadata. The pipeline refuses this mode
-  unless `--allow_unused_read_download true` is passed, so that a run cannot
-  silently cost terabytes of transfer without changing a single result.
+- `raw_reads` — additionally retrieves FASTQ with per-run checksums and
+  resumable caching. **No analysis stage consumes these files.**
+  Reconstructing library-level detections against a consistent reference
+  catalog would need a mapping and thresholding stage that Sieve does not
+  implement; detections and assessability come from the published deposit's
+  own screening metadata. The pipeline refuses this mode unless
+  `--allow_unused_read_download true` is passed, so that a run cannot silently
+  cost terabytes of transfer without changing a single result.
 
 ## Licensing
 
-The pipeline code is MIT. **The datasets are not.** Check the license recorded
-in `manifest.json` for the Figshare deposit and the terms attached to each
-NCBI record before redistributing any derived data. Cite the source
-publications independently of citing EvoNexus.
+The pipeline code is MIT. **The datasets are not.** The Xin et al. GitHub
+repository carries no explicit licence file and the Figshare deposit declares
+none; check both, and the terms attached to each NCBI record, before
+redistributing any derived data. Cite the source publications independently of
+citing Sieve.
 
 ## What the manifest records
 
 For every source: repository identifier, filenames, URLs, retrieval date in
-UTC, SHA-256 checksums, deposit version and license, and — for sources that
-could not be reached — the failure, so a partial run is visible rather than
-silent.
+UTC, SHA-256 checksums, deposit version or commit SHA and license, and — for
+sources that could not be reached — the failure, so a partial run is visible
+rather than silent.

@@ -1,6 +1,6 @@
 # Data dictionary
 
-Generated from `evonexus.core.schema`. Do not edit by hand.
+Generated from `sieve.core.schema`. Do not edit by hand.
 
 ## `sites.parquet`
 

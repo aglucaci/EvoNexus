@@ -1,23 +1,33 @@
-# EvoNexus
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/sieve-logo-dark.svg">
+    <img src="assets/sieve-logo.svg" alt="Sieve — Bayesian inference of viral host sharing" width="560">
+  </picture>
+</p>
 
 **Evolutionary and Ecological Networks of Viral Host Sharing**
 
-A provenance-aware Nextflow DSL2 pipeline that downloads public bat virome
-datasets, harmonizes their metadata, runs Bayesian ecological and evolutionary
-analyses, and generates manuscript figures, tables and legends from validated
-analysis outputs.
+A Nextflow DSL2 pipeline that downloads public virome datasets, harmonizes
+their metadata, runs Bayesian ecological and evolutionary analyses, and
+generates manuscript figures, tables and legends from validated analysis
+outputs. Every source file is recorded with its URL, retrieval date and
+checksum before anything is interpreted.
+
+The name is the method: apparent viral sharing is passed through successive
+meshes — sequencing effort, host composition, site, habitat, host phylogeny —
+and what the pipeline reports is what is left on the other side.
 
 ---
 
 ## The question
 
-Across bat sequencing libraries, does the probability of detecting a given
+Across sequencing libraries, does the probability of detecting a given
 viral RNA lineage differ between human-settlement and wild habitats, once the
 comparison is standardized to the same host species, tissues, sequencing
 effort and sampling design — and which host species are expected to co-detect
 the same lineages under that common design?
 
-## What EvoNexus does not claim
+## What Sieve does not claim
 
 These limits are enforced in code, not only in prose. They appear in the QC
 report, in every figure legend, and in the model metadata.
@@ -44,7 +54,7 @@ report, in every figure legend, and in the model metadata.
 
 Data provenance and sample harmonization are validated *before* any Bayesian
 model runs. An incorrect relationship between an SRA run, a sequencing
-library, a bat species and a viral lineage would invalidate every downstream
+library, a host species and a viral lineage would invalidate every downstream
 estimate, so the pipeline refuses to proceed past that point on trust.
 
 ```
@@ -57,9 +67,9 @@ discovery → download → harmonize → QC gates ─┬─ pass → inference �
 ## Quick start
 
 ```bash
-git clone https://github.com/aglucaci/EvoNexus.git
-cd EvoNexus
-conda env create -f environment.yml && conda activate evonexus
+git clone https://github.com/aglucaci/Sieve.git
+cd Sieve
+conda env create -f environment.yml && conda activate sieve
 ```
 
 Conda is recommended because the evolution workflow needs external tools
@@ -84,13 +94,13 @@ Nextflow 24.x and 25.x run on Java 17–24. A mismatch fails with
 Or drive the same steps directly, without Nextflow:
 
 ```bash
-PYTHONPATH=scripts python -m evonexus.cli acquire --out-dir results/test/acquisition --synthetic --offline
+PYTHONPATH=scripts python -m sieve.cli acquire --out-dir results/test/acquisition --synthetic --offline
 ```
 
 Check which sampler is available in your environment:
 
 ```bash
-PYTHONPATH=scripts python -m evonexus.cli engines
+PYTHONPATH=scripts python -m sieve.cli engines
 ```
 
 ---
@@ -141,12 +151,12 @@ analysis was allowed to run at all.
 
 `full` is `processed` with a SLURM executor, the complete model ladder
 including M5, and a larger sampling budget (4 chains × 2000 draws, 1000
-permutations). Set `EVONEXUS_QUEUE` and, if your site needs them,
-`EVONEXUS_CLUSTER_OPTS` before submitting, and give Nextflow a work directory
+permutations). Set `SIEVE_QUEUE` and, if your site needs them,
+`SIEVE_CLUSTER_OPTS` before submitting, and give Nextflow a work directory
 with quota:
 
 ```bash
-EVONEXUS_QUEUE=your_partition nextflow run . -profile full,conda -w /scratch/$USER/evonexus-work -resume
+SIEVE_QUEUE=your_partition nextflow run . -profile full,conda -w /scratch/$USER/sieve-work -resume
 ```
 
 M5 additionally needs `--host_newick`, a Newick tree over the host species
@@ -160,13 +170,13 @@ published**, so build and push it first, or point `--container` at your own
 tag:
 
 ```bash
-docker build -t ghcr.io/aglucaci/evonexus:0.1.0 . && docker push ghcr.io/aglucaci/evonexus:0.1.0
+docker build -t ghcr.io/aglucaci/sieve:0.1.0 . && docker push ghcr.io/aglucaci/sieve:0.1.0
 ```
 
 ### What `raw_reads` does and does not do
 
 `--acquisition_mode raw_reads` retrieves FASTQ from SRA with per-run
-checksums, and **nothing downstream consumes it**. EvoNexus has no
+checksums, and **nothing downstream consumes it**. Sieve has no
 read-mapping, assembly or detection-reconstruction stage: assessability and
 the library × lineage response both come from the published deposit's own
 screening metadata. A `raw_reads` run therefore produces the same results as
@@ -210,7 +220,7 @@ drawn from their estimated population distributions.
 ### Samplers
 
 PyMC with NUTS is the intended engine for published results. If PyMC is not
-installed, EvoNexus falls back to a self-contained Pólya-Gamma Gibbs sampler
+installed, Sieve falls back to a self-contained Pólya-Gamma Gibbs sampler
 with interweaved centered/non-centered scale updates, so the whole pipeline
 runs on a bare laptop and in CI. The engine is recorded in every artifact and
 named in every legend — a fallback fit can never be mistaken for a NUTS fit.
@@ -258,7 +268,7 @@ size, interval or conclusion is ever fabricated.
 ```
 main.nf  nextflow.config  conf/      Nextflow entry point and profiles
 workflows/  modules/                 DSL2 subworkflows and processes
-scripts/evonexus/                    The Python package (all analysis logic)
+scripts/sieve/                    The Python package (all analysis logic)
 config/                              Datasets, mapping, filters, priors, gates
 docs/                                Data sources, dictionary, methods, reproducibility
 tests/                               Unit and integration tests

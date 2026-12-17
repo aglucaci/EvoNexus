@@ -1,4 +1,4 @@
-# EvoNexus — parameter overrides.
+# Sieve — parameter overrides.
 #   nextflow run . -profile processed -params-file params.yaml
 #
 # Only set what you mean to change; everything else comes from the profile.

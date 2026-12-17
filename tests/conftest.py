@@ -18,7 +18,7 @@ def repo_root() -> Path:
 
 @pytest.fixture(scope="session")
 def synthetic_raw(tmp_path_factory) -> Path:
-    from evonexus.simulate import simulate
+    from sieve.simulate import simulate
 
     out = tmp_path_factory.mktemp("synthetic") / "raw" / "synthetic"
     simulate(out, n_sites=8, n_libraries=40, n_viruses=12, seed=7)
@@ -27,16 +27,16 @@ def synthetic_raw(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="session")
 def inventory(synthetic_raw, tmp_path_factory):
-    from evonexus.acquire.inventory import inventory_directory
+    from sieve.acquire.inventory import inventory_directory
 
     return inventory_directory(synthetic_raw)
 
 
 @pytest.fixture(scope="session")
 def canonical(synthetic_raw, inventory):
-    from evonexus.core.config import load_config
-    from evonexus.harmonize.canonical import build_canonical
-    from evonexus.harmonize.mapping import resolve_mapping
+    from sieve.core.config import load_config
+    from sieve.harmonize.canonical import build_canonical
+    from sieve.harmonize.mapping import resolve_mapping
 
     mapping = resolve_mapping(
         inventory,
@@ -55,7 +55,7 @@ def tables(canonical):
 
 @pytest.fixture(scope="session")
 def analysis_frame(tables):
-    from evonexus.core.config import load_config
-    from evonexus.quantify.matrix import build_analysis_frame
+    from sieve.core.config import load_config
+    from sieve.quantify.matrix import build_analysis_frame
 
     return build_analysis_frame(tables, load_config("viral_filters"))

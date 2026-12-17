@@ -3,9 +3,9 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'README.md', 'scripts/evonexus/core/schema.py']
+    paths: ['docs/**', 'README.md', 'scripts/sieve/core/schema.py']
   pull_request:
-    paths: ['docs/**', 'README.md', 'scripts/evonexus/core/schema.py']
+    paths: ['docs/**', 'README.md', 'scripts/sieve/core/schema.py']
 
 jobs:
   check:
@@ -23,10 +23,10 @@ jobs:
         env:
           PYTHONPATH: scripts
         run: |
-          python -m evonexus.cli schema --markdown docs/DATA_DICTIONARY.md
+          python -m sieve.cli schema --markdown docs/DATA_DICTIONARY.md
           git diff --exit-code docs/DATA_DICTIONARY.md \
             || { echo 'docs/DATA_DICTIONARY.md is stale; regenerate it with:'; \
-                 echo '  PYTHONPATH=scripts python -m evonexus.cli schema --markdown docs/DATA_DICTIONARY.md'; \
+                 echo '  PYTHONPATH=scripts python -m sieve.cli schema --markdown docs/DATA_DICTIONARY.md'; \
                  exit 1; }
 
       - name: Check that every documented config file exists

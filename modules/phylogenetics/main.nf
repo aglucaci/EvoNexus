@@ -13,7 +13,7 @@ process BUILD_HOST_PHYLOGENY {
 
     script:
     """
-    python -m evonexus.cli evolution \\
+    python -m sieve.cli evolution \\
         --processed-dir ${processed} \\
         --out-dir host_phylogeny \\
         --host-newick ${newick}
@@ -39,7 +39,7 @@ process RUN_EVOLUTION {
     def conn      = !connectivity.name.startsWith('NO_') ? "--connectivity ${connectivity}" : ''
     def synthetic = params.synthetic ? '--synthetic' : ''
     """
-    python -m evonexus.cli evolution \\
+    python -m sieve.cli evolution \\
         --processed-dir ${processed} \\
         --out-dir evolution \\
         ${seqs} ${tree} ${conn} ${synthetic}

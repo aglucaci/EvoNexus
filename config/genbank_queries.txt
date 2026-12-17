@@ -1,0 +1,104 @@
+# Sieve — homologous sequences for the evolutionary subworkflow.
+#
+# Three line forms are accepted; blank lines and '#' comments are ignored.
+#
+#   PV605111-PV605345            an accession range, expanded in full
+#   NC_004718.3                  a single accession
+#   txid11320[Organism] AND ...  an Entrez nuccore query, resolved by esearch
+#
+# A query is resolved to UIDs *before* fetching, and the manifest records how
+# many records each line matched. A line matching nothing is a documented zero,
+# not a silently missing analysis. A query that hits `retmax_per_query` is
+# flagged as truncated, because a capped result is not a complete homolog set
+# and a selection analysis run on one is not what it appears to be.
+#
+# ---------------------------------------------------------------------------
+# Scope
+# ---------------------------------------------------------------------------
+# These queries target the RNA viral lineages that the primary model actually
+# carries — the mammal-associated families in config/viral_filters.yaml — as
+# detected in Xin et al. 2025 (76 pathogen rows, of which the bacteria, fungi,
+# protozoa and helminths are out of scope for viral phylogenetics).
+#
+# They deliberately request *coding* sequences. The A3 audit measures
+# alignment length in codons and divergence across homologous genes; genome
+# fragments and partial non-coding records inflate the candidate count without
+# making a selection analysis possible.
+
+# ---------------------------------------------------------------------------
+# The study's own deposited sequences
+# ---------------------------------------------------------------------------
+PV605111-PV605345
+
+# ---------------------------------------------------------------------------
+# Arteriviridae — 5 of the 76 rows, the single best-represented viral group
+# ---------------------------------------------------------------------------
+txid76803[Organism:exp] AND 1000:30000[SLEN] AND biomol_genomic[PROP]
+
+# ---------------------------------------------------------------------------
+# Hepeviridae — Rat hepatitis E virus
+# ---------------------------------------------------------------------------
+txid1678145[Organism:exp] AND 1000:10000[SLEN] AND biomol_genomic[PROP]
+
+# ---------------------------------------------------------------------------
+# Arenaviridae — Wenzhou mammarenavirus (family txid11617, verified)
+# ---------------------------------------------------------------------------
+txid11617[Organism:exp] AND 1000:12000[SLEN] AND biomol_genomic[PROP]
+
+# ---------------------------------------------------------------------------
+# Hantaviridae — Orthohantavirus seoulense (Seoul virus)
+# ---------------------------------------------------------------------------
+txid3052498[Organism:exp] AND 1000:7000[SLEN] AND biomol_genomic[PROP]
+
+# ---------------------------------------------------------------------------
+# Astroviridae — 4 rows (Rodent astrovirus 1-3, Bandicota astrovirus)
+# ---------------------------------------------------------------------------
+txid39733[Organism:exp] AND rodent[Title] AND 1000:8000[SLEN]
+txid39733[Organism:exp] AND complete genome[Title] AND 5000:8000[SLEN]
+
+# ---------------------------------------------------------------------------
+# Coronaviridae — Betacoronavirus 1, Rodent coronavirus
+# ---------------------------------------------------------------------------
+txid694003[Organism:exp] AND 25000:35000[SLEN] AND complete genome[Title]
+txid11138[Organism:exp] AND 25000:35000[SLEN] AND complete genome[Title]
+
+# ---------------------------------------------------------------------------
+# Flaviviridae — Norway rat pestivirus, Apodemus hepacivirus, rodent pegivirus
+# ---------------------------------------------------------------------------
+txid11050[Organism:exp] AND rat[Title] AND 1000:13000[SLEN]
+txid1307799[Organism:exp] AND 1000:13000[SLEN] AND complete genome[Title]
+
+# ---------------------------------------------------------------------------
+# Picornaviridae — 7 rows (kobuvirus, hunnivirus, rabovirus, parechovirus, ...)
+# ---------------------------------------------------------------------------
+txid12058[Organism:exp] AND rodent[Title] AND 1000:9000[SLEN]
+txid12058[Organism:exp] AND rat[Title] AND 1000:9000[SLEN]
+txid12058[Organism:exp] AND murine[Title] AND 1000:9000[SLEN]
+
+# ---------------------------------------------------------------------------
+# Paramyxoviridae — Beilong virus and rodent-associated relatives
+# ---------------------------------------------------------------------------
+txid11158[Organism:exp] AND rodent[Title] AND 1000:20000[SLEN]
+txid11158[Organism:exp] AND rat[Title] AND 1000:20000[SLEN]
+
+# ---------------------------------------------------------------------------
+# Caliciviridae — Norwalk virus and rodent caliciviruses
+# ---------------------------------------------------------------------------
+txid11974[Organism:exp] AND murine[Title] AND 1000:8000[SLEN]
+txid11974[Organism:exp] AND rat[Title] AND 1000:8000[SLEN]
+
+# ---------------------------------------------------------------------------
+# Sedoreoviridae — Guangdong rodent orbivirus
+# ---------------------------------------------------------------------------
+txid10892[Organism:exp] AND rodent[Title] AND 500:4000[SLEN]
+
+# ---------------------------------------------------------------------------
+# Parvoviridae — 9 rows, the largest DNA-virus group present
+# ---------------------------------------------------------------------------
+txid10780[Organism:exp] AND rodent[Title] AND 1000:7000[SLEN]
+txid10780[Organism:exp] AND rat[Title] AND 1000:7000[SLEN]
+
+# ---------------------------------------------------------------------------
+# Adenoviridae — murine and rodent mastadenoviruses
+# ---------------------------------------------------------------------------
+txid10509[Organism:exp] AND (murine[Title] OR rodent[Title]) AND 1000:40000[SLEN]
