@@ -64,7 +64,7 @@ def _canonical_profile(frame: pd.DataFrame) -> dict[str, Any]:
 def host_lineage_probabilities(
     posterior: dict[str, Any],
     frame: pd.DataFrame,
-    habitat: str = "settlement",
+    habitat: str | None = None,
     hosts: list[str] | None = None,
     seed: int = 20250101,
     drop_interaction: bool = False,
@@ -75,6 +75,10 @@ def host_lineage_probabilities(
     which produces the marginal null: connectivity driven only by overall host
     and lineage detection frequencies.
     """
+    from sieve.bayesian.contrast import contrast_levels
+
+    exposed, _reference = contrast_levels(frame)
+    habitat = exposed if habitat is None else habitat
     predictor = PosteriorPredictor(posterior)
     hosts = hosts or sorted(set(frame["host_species"].astype(str)))
     lineages = frame[["virus_unit", "virus_family"]].drop_duplicates().sort_values("virus_unit")
@@ -83,7 +87,7 @@ def host_lineage_probabilities(
     grid = lineages.merge(pd.DataFrame({"host_species": hosts}), how="cross")
     for key, value in profile.items():
         grid[key] = value
-    grid["U"] = 1.0 if habitat == "settlement" else 0.0
+    grid["U"] = 1.0 if habitat == exposed else 0.0
 
     integrate = ["site", "batch"]
     if drop_interaction:
@@ -149,7 +153,7 @@ def summarize_connectivity(C: np.ndarray, hosts: list[str], habitat: str,
 def marginal_null(
     posterior: dict[str, Any],
     frame: pd.DataFrame,
-    habitat: str = "settlement",
+    habitat: str | None = None,
     seed: int = 20250101,
 ) -> dict[str, Any]:
     """Null in which host-by-family structure is removed, sampling preserved."""
@@ -315,7 +319,7 @@ def run_connectivity(
     model: str,
     frame_path: str | Path,
     out_dir: str | Path,
-    habitats: tuple[str, ...] = ("settlement", "wild"),
+    habitats: tuple[str, ...] | None = None,
     n_permutations: int = 500,
     seed: int = 20250101,
     host_distance_path: str | Path | None = None,
@@ -325,12 +329,20 @@ def run_connectivity(
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+
+    frame = read_table(frame_path)
+    if habitats is None:
+        # Both poles of whatever contrast this frame was built for. The old
+        # default labelled a greenspace reference "wild", and put the exposed
+        # pole at U = 0 for any dataset not using the project's own pair.
+        from sieve.bayesian.contrast import contrast_levels
+
+        habitats = contrast_levels(frame)
+
     record = RunRecord(step="connectivity",
                        params={"model": model, "habitats": list(habitats),
                                "n_permutations": n_permutations, "synthetic": synthetic})
     record.synthetic = synthetic
-
-    frame = read_table(frame_path)
     if frame.empty:
         record.error("analysis frame is empty")
         record.finish(out / "run_record_connectivity.json", status="empty")
@@ -394,8 +406,9 @@ def run_connectivity(
             index=["host_i", "host_j"], columns="habitat",
             values="mean_expected_shared_lineages",
         ).reset_index()
-        if {"settlement", "wild"}.issubset(pivot.columns):
-            pivot["settlement_minus_wild"] = pivot["settlement"] - pivot["wild"]
+        exposed, reference = habitats[0], habitats[1]
+        if {exposed, reference}.issubset(pivot.columns):
+            pivot[f"{exposed}_minus_{reference}"] = pivot[exposed] - pivot[reference]
         write_table(pivot, out / "connectivity_habitat_contrast")
 
     perm = permutation_null(frame, n_permutations=n_permutations, seed=seed)

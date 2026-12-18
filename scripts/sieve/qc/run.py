@@ -26,7 +26,10 @@ def load_canonical(processed_dir: str | Path) -> dict[str, pd.DataFrame]:
     return tables
 
 
-def _exclusion_waterfall(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+def _exclusion_waterfall(
+    tables: dict[str, pd.DataFrame],
+    contrast: tuple[str, str] = ("settlement", "wild"),
+) -> pd.DataFrame:
     """How many observations survive each eligibility rule, in order."""
     lib, hosts, sites, vir, det = (
         tables["libraries"], tables["hosts"], tables["sites"], tables["viruses"], tables["detections"]
@@ -48,7 +51,7 @@ def _exclusion_waterfall(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     keep_lib = set(lib.loc[habitat != "unknown", "library_id"].astype(str))
     sub = det[det["library_id"].astype(str).isin(keep_lib)]
     add("Known habitat", len(keep_lib), vir["virus_id"].nunique(), len(sub),
-        "Libraries whose site habitat is settlement or wild")
+        f"Libraries whose site habitat is {contrast[0]} or {contrast[1]}")
 
     species = lib["host_id"].astype(str).map(
         hosts.set_index("host_id")["host_species_resolved"] if len(hosts) else pd.Series(dtype=object)
@@ -70,8 +73,22 @@ def _exclusion_waterfall(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _failure_message(report: GateReport, contrast: tuple[str, str]) -> str:
+    """The configured stop message, naming the contrast this run actually tested.
+
+    The configured text names the project's default pair. A run that tested a
+    different one would otherwise report that settlement-versus-wild was not
+    run, when settlement-versus-wild was never what it was testing.
+    """
+    default = "A critical gate failed; the primary habitat analysis will not run."
+    message = report.on_critical_failure.get("message", default)
+    tested = f"{contrast[0]}-versus-{contrast[1]}"
+    return message.replace("settlement-versus-wild", tested)
+
+
 def _render_report(report: GateReport, tables: dict[str, pd.DataFrame],
-                   waterfall: pd.DataFrame, synthetic: bool) -> str:
+                   waterfall: pd.DataFrame, synthetic: bool,
+                   contrast: tuple[str, str] = ("settlement", "wild")) -> str:
     lines = ["# Sieve QC report", ""]
     if synthetic:
         lines += ["> **SYNTHETIC DATA — software validation only. Not a scientific result.**", ""]
@@ -83,10 +100,7 @@ def _render_report(report: GateReport, tables: dict[str, pd.DataFrame],
         (
             "All critical gates passed. The primary Bayesian habitat analysis may run."
             if report.primary_model_allowed
-            else report.on_critical_failure.get(
-                "message",
-                "A critical gate failed; the primary habitat analysis will not run.",
-            )
+            else _failure_message(report, contrast)
         ),
         "",
         "## Gate summary",
@@ -150,10 +164,28 @@ def run_qc(
     gates_config: str = "qc_gates",
     synthetic: bool = False,
     fail_on_critical: bool = False,
+    dataset: str | None = None,
+    filters_config: str = "viral_filters",
 ) -> dict[str, Any]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    record = RunRecord(step="qc", params={"gates_config": gates_config, "synthetic": synthetic})
+    # G4 and G5 assert things about a specific pair of habitat levels, so the
+    # run has to say which pair before any gate is evaluated.
+    from sieve.quantify.matrix import dataset_contrast, habitat_contrast
+
+    filters = load_config(filters_config)
+    if dataset:
+        exposed, reference, rationale = dataset_contrast(filters, dataset)
+    else:
+        exposed, reference = habitat_contrast(filters)
+        rationale = ""
+
+    record = RunRecord(step="qc", params={"gates_config": gates_config,
+                                          "synthetic": synthetic,
+                                          "dataset": dataset,
+                                          "exposed": exposed,
+                                          "reference": reference,
+                                          "contrast_rationale": rationale})
     record.synthetic = synthetic
 
     tables = load_canonical(processed_dir)
@@ -162,13 +194,17 @@ def run_qc(
             record.add_input(Path(processed_dir) / name, role=f"canonical:{name}", checksum=False)
 
     config = load_config(gates_config)
-    report = evaluate_gates(tables, config)
-    waterfall = _exclusion_waterfall(tables)
+    report = evaluate_gates(tables, config, (exposed, reference))
+    waterfall = _exclusion_waterfall(tables, (exposed, reference))
 
     payload = report.to_dict()
     payload["synthetic"] = synthetic
+    payload["dataset"] = dataset
+    payload["habitat_contrast"] = {
+        "exposed": exposed, "reference": reference, "rationale": rationale,
+    }
     json_path = write_json(payload, out / "qc_gates.json")
-    md_path = write_text(_render_report(report, tables, waterfall, synthetic), out / "qc_report.md")
+    md_path = write_text(_render_report(report, tables, waterfall, synthetic, (exposed, reference)), out / "qc_report.md")
     # A one-word verdict file. The workflow reads this to route to the primary
     # model or the descriptive branch; a plain file works on every Nextflow
     # version, whereas an `env` output does not.
@@ -208,5 +244,7 @@ def run_qc(
         "qc_report": str(md_path),
         "waterfall": str(wf_path),
         "primary_model_allowed": report.primary_model_allowed,
+        "dataset": dataset,
+        "contrast": f"{exposed} vs {reference}",
         "status": status,
     }

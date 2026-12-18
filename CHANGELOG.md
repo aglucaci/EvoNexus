@@ -6,6 +6,49 @@ All notable changes to Sieve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Per-dataset habitat contrasts, and the first real-data runs.** The
+  shipped estimand is settlement versus wild and neither built deposit can
+  reach it: He 2022 has no settlement arm, Xiang 2026 has no wild arm. Each
+  dataset's pair is now declared under `dataset_contrasts` in
+  `config/viral_filters.yaml` and selected with `--dataset` on `sieve qc` and
+  `sieve matrix`. An undeclared id is an error, never a fall back to the
+  default — falling back is how a one-armed frame happens. The declared
+  `rationale` is copied into the run record and the QC report, so a result
+  travels with the reason its estimand was chosen.
+- **`--cores` on `sieve bayesian`.** The sampler already honoured a `cores`
+  setting from `priors.yaml`; nothing could reach it from the command line.
+  PyMC's multiprocessing pool dies with an `EOFError` on the larger frame
+  here, and a dead worker surfaces as a missing output file rather than a
+  clear failure.
+- **`docs/WORKFLOW.md` gains "Running a real dataset"** — the full command
+  sequence, and what the gates say about each deposit.
+
+### Fixed
+- **G4 and G5 were hard-coded to settlement/wild**, so no real deposit could
+  pass them regardless of what it carried. Every gate now receives the
+  `(exposed, reference)` pair under test. This was the reason `sieve qc` on
+  real data reported "0 libraries in habitat 'settlement'" for a dataset that
+  never claimed to have one.
+- **The posterior contrast table labelled its rows "settlement" and "wild"
+  whatever was compared.** A settlement-versus-greenspace run produced a
+  table that said "wild" — the estimand misnamed on the one table a reader
+  looks at. The poles are now read off the frame. The same assumption was in
+  `reference_population`, where it silently skipped the host-overlap
+  restriction for any dataset not using the default pair.
+- **The critical-failure message named settlement-versus-wild** regardless of
+  what the run tested.
+
+### Notes
+- **Both datasets are stopped by QC, and no threshold was moved.** He 2022
+  passes G4 (175 agricultural / 31 wild libraries) and fails G5 at 29.1% of
+  libraries in overlap-supported species against a 30% floor. Xiang 2026
+  fails G4 with 7 greenspace libraries against a floor of 15, and 66.2% of
+  libraries habitat-classified against a 70% floor. `primary_model_allowed`
+  is false for both; the pipeline routes to the descriptive branch. Failing
+  by nine tenths of a percentage point is exactly the case where moving a
+  threshold is most tempting and least defensible.
+
 ### Changed
 - **The word "provenance" is gone from the repository** — 38 uses across 27
   files, in four different roles, each replaced with the plainer term for

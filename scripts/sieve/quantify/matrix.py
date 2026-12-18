@@ -32,7 +32,45 @@ def _standardize(values: pd.Series) -> tuple[pd.Series, float, float]:
 DEFAULT_HABITAT_CONTRAST = ("settlement", "wild")
 
 
-def habitat_contrast(filters: dict[str, Any]) -> tuple[str, str]:
+def dataset_contrast(
+    filters: dict[str, Any],
+    dataset: str,
+) -> tuple[str, str, str]:
+    """The declared ``(exposed, reference, rationale)`` for one dataset.
+
+    The rationale travels with the pair so that a result carries the reason
+    its estimand was chosen, rather than leaving a reader to infer it from two
+    habitat names.
+    """
+    table = filters.get("dataset_contrasts") or {}
+    entry = table.get(dataset)
+    if entry is None:
+        known = ", ".join(sorted(table)) or "none are declared"
+        raise ValueError(
+            f"no contrast is declared for dataset '{dataset}'. Declared: "
+            f"{known}. Add a `dataset_contrasts` entry naming the two habitat "
+            "levels and why — a run is not allowed to fall back to the "
+            "default pair, because that is how a one-armed frame happens."
+        )
+    exposed = str(entry.get("exposed", "")).strip()
+    reference = str(entry.get("reference", "")).strip()
+    if not exposed or not reference:
+        raise ValueError(
+            f"dataset_contrasts.{dataset} must name both `exposed` and "
+            "`reference`"
+        )
+    if exposed == reference:
+        raise ValueError(
+            f"dataset_contrasts.{dataset} sets exposed and reference both to "
+            f"'{exposed}'; a contrast needs two distinct habitat levels"
+        )
+    return exposed, reference, str(entry.get("rationale", "")).strip()
+
+
+def habitat_contrast(
+    filters: dict[str, Any],
+    dataset: str | None = None,
+) -> tuple[str, str]:
     """The two habitat levels the primary contrast compares, from config.
 
     Returns ``(exposed, reference)`` — the level coded ``U = 1`` and the level
@@ -44,7 +82,15 @@ def habitat_contrast(filters: dict[str, Any]) -> tuple[str, str]:
     human-modified land, which is a different scientific quantity from
     settlement versus wild. Hard-coding the pair would let that substitution
     happen silently, and would quietly drop every library in a third category.
+
+    With ``dataset``, the pair comes from that dataset's entry under
+    ``dataset_contrasts``. An id with no entry is an error rather than a fall
+    back to the default: falling back is how a run ends up with a one-armed
+    frame, which is the failure this selection exists to prevent. The
+    default pair is used only when no dataset is named at all.
     """
+    if dataset is not None:
+        return dataset_contrast(filters, dataset)[:2]
     pair = (filters.get("habitat_contrast") or {})
     exposed = str(pair.get("exposed", DEFAULT_HABITAT_CONTRAST[0]))
     reference = str(pair.get("reference", DEFAULT_HABITAT_CONTRAST[1]))
@@ -62,6 +108,7 @@ def build_analysis_frame(
     resolution: str = "lineage",
     drop_mixed_pools: bool = True,
     require_known_habitat: bool = True,
+    dataset: str | None = None,
 ) -> dict[str, Any]:
     """Join the canonical tables into one eligible-cell frame.
 
@@ -135,7 +182,7 @@ def build_analysis_frame(
     df = df[df["eligible"].fillna(False)]
     note("eligible_lineages", len(df), "Mammal-associated RNA viral families only")
 
-    exposed, reference = habitat_contrast(filters)
+    exposed, reference = habitat_contrast(filters, dataset)
     if require_known_habitat:
         df = df[df["habitat"].isin([exposed, reference])]
         note("known_habitat", len(df),
@@ -367,17 +414,21 @@ def run_matrix(
     resolution: str = "lineage",
     filters_config: str = "viral_filters",
     synthetic: bool = False,
+    dataset: str | None = None,
 ) -> dict[str, Any]:
     from sieve.qc.run import load_canonical
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    record = RunRecord(step="matrix", params={"resolution": resolution, "synthetic": synthetic})
+    record = RunRecord(step="matrix", params={"resolution": resolution,
+                                              "synthetic": synthetic,
+                                              "dataset": dataset})
     record.synthetic = synthetic
 
     tables = load_canonical(processed_dir)
     filters = load_config(filters_config)
-    built = build_analysis_frame(tables, filters, resolution=resolution)
+    built = build_analysis_frame(tables, filters, resolution=resolution,
+                                 dataset=dataset)
     frame = built["frame"]
 
     frame_path = write_table(frame, out / f"analysis_frame_{resolution}")
@@ -390,6 +441,7 @@ def run_matrix(
             "standardization": built.get("standardization", {}),
             "ecology_available": built.get("ecology_available", []),
             "synthetic": synthetic,
+            "dataset": dataset,
         },
         out / f"matrix_metadata_{resolution}.json",
     )

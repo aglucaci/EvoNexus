@@ -81,7 +81,8 @@ def _frac(numerator: int, denominator: int) -> float:
 # ---------------------------------------------------------------------------
 # individual gates
 # ---------------------------------------------------------------------------
-def _gate_g1(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _gate_g1(t: Tables, th: dict[str, Any],
+              contrast: tuple[str, str]) -> tuple[dict[str, Any], list[str]]:
     det, lib, vir, host = t["detections"], t["libraries"], t["viruses"], t["hosts"]
     known_libs = set(lib["library_id"].astype(str)) if len(lib) else set()
     known_vir = set(vir["virus_id"].astype(str)) if len(vir) else set()
@@ -117,7 +118,8 @@ def _gate_g1(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     return metrics, failures
 
 
-def _gate_g2(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _gate_g2(t: Tables, th: dict[str, Any],
+              contrast: tuple[str, str]) -> tuple[dict[str, Any], list[str]]:
     host = t["hosts"]
     n = len(host)
     unknown_pool = int((host["pool_status"].astype(str) == "unknown").sum()) if n else 0
@@ -144,7 +146,8 @@ def _gate_g2(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     return metrics, failures
 
 
-def _gate_g3(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _gate_g3(t: Tables, th: dict[str, Any],
+              contrast: tuple[str, str]) -> tuple[dict[str, Any], list[str]]:
     det = t["detections"]
     n = len(det)
     counts = det["detection"].value_counts().to_dict() if n else {}
@@ -184,7 +187,8 @@ def _library_habitat(t: Tables) -> pd.Series:
     return lib["site_id"].astype(str).map(lookup).fillna("unknown")
 
 
-def _gate_g4(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _gate_g4(t: Tables, th: dict[str, Any],
+              contrast: tuple[str, str]) -> tuple[dict[str, Any], list[str]]:
     habitat = _library_habitat(t)
     n = len(habitat)
     known = int((habitat != "unknown").sum())
@@ -206,7 +210,7 @@ def _gate_g4(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
         failures.append(
             f"only {metrics['known_habitat_fraction']:.1%} of libraries have a classified habitat"
         )
-    for level in ("settlement", "wild"):
+    for level in contrast:
         if per_habitat.get(level, 0) < th.get("min_libraries_per_habitat", 15):
             failures.append(
                 f"{per_habitat.get(level, 0)} libraries in habitat '{level}' "
@@ -220,7 +224,8 @@ def _gate_g4(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     return metrics, failures
 
 
-def _gate_g5(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _gate_g5(t: Tables, th: dict[str, Any],
+              contrast: tuple[str, str]) -> tuple[dict[str, Any], list[str]]:
     lib, hosts = t["libraries"], t["hosts"]
     habitat = _library_habitat(t)
     if not len(lib) or not len(hosts):
@@ -234,8 +239,9 @@ def _gate_g5(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
 
     min_per_cell = th.get("min_libraries_per_overlapping_species_per_habitat", 2)
     overlapping: list[str] = []
-    if {"settlement", "wild"}.issubset(set(table.columns)):
-        mask = (table["settlement"] >= min_per_cell) & (table["wild"] >= min_per_cell)
+    exposed, reference = contrast
+    if {exposed, reference}.issubset(set(table.columns)):
+        mask = (table[exposed] >= min_per_cell) & (table[reference] >= min_per_cell)
         overlapping = sorted(table.index[mask].astype(str))
     n_overlap_libraries = int(frame["species"].isin(overlapping).sum())
 
@@ -261,7 +267,8 @@ def _gate_g5(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     return metrics, failures
 
 
-def _gate_g6(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _gate_g6(t: Tables, th: dict[str, Any],
+              contrast: tuple[str, str]) -> tuple[dict[str, Any], list[str]]:
     lib = t["libraries"]
     n = len(lib)
     per_host = lib.groupby("host_id").size() if n else pd.Series(dtype=int)
@@ -288,7 +295,8 @@ def _gate_g6(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     return metrics, failures
 
 
-def _gate_g7(t: Tables, th: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _gate_g7(t: Tables, th: dict[str, Any],
+              contrast: tuple[str, str]) -> tuple[dict[str, Any], list[str]]:
     vir = t["viruses"]
     n = len(vir)
     eligible = int(vir["eligible"].fillna(False).sum()) if n else 0
@@ -333,8 +341,16 @@ _GATE_FUNCS: dict[str, Callable[[Tables, dict[str, Any]], tuple[dict[str, Any], 
 }
 
 
-def evaluate_gates(tables: Tables, config: dict[str, Any]) -> GateReport:
-    """Run every configured gate against the harmonized tables."""
+def evaluate_gates(tables: Tables, config: dict[str, Any],
+                   contrast: tuple[str, str] = ("settlement", "wild")) -> GateReport:
+    """Run every configured gate against the harmonized tables.
+
+    ``contrast`` is the ``(exposed, reference)`` pair the run is testing. G4
+    and G5 are assertions *about that pair* — enough libraries and sites in
+    each pole, and host species sampled in both — so a gate run against a
+    pair the dataset does not carry fails for the wrong reason. It used to be
+    hard-coded to settlement/wild, which is why no real deposit could pass.
+    """
     results: list[GateResult] = []
     for gate_id, spec in (config.get("gates") or {}).items():
         func = _GATE_FUNCS.get(gate_id)
@@ -342,7 +358,7 @@ def evaluate_gates(tables: Tables, config: dict[str, Any]) -> GateReport:
             continue
         thresholds = spec.get("thresholds", {}) or {}
         try:
-            metrics, failures = func(tables, thresholds)
+            metrics, failures = func(tables, thresholds, contrast)
         except Exception as exc:  # a gate must never crash the report
             metrics, failures = {}, [f"gate evaluation failed: {type(exc).__name__}: {exc}"]
         results.append(
@@ -358,4 +374,5 @@ def evaluate_gates(tables: Tables, config: dict[str, Any]) -> GateReport:
             )
         )
     results.sort(key=lambda r: r.gate_id)
-    return GateReport(results=results, on_critical_failure=config.get("on_critical_failure", {}))
+    return GateReport(results=results,
+                      on_critical_failure=config.get("on_critical_failure", {}))

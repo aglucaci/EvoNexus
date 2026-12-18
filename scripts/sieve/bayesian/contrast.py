@@ -36,6 +36,32 @@ _PROFILE_COLUMNS = (
 )
 
 
+def contrast_levels(frame: pd.DataFrame) -> tuple[str, str]:
+    """The habitat level at each pole of this frame, read off the frame.
+
+    `U` is the coded contrast: 1 is the exposed pole, 0 the reference. Which
+    habitat names those correspond to varies by dataset — settlement vs
+    greenspace for Wuhan/Shenzhen, agricultural vs wild for the game-animal
+    deposit — so they are read from the data rather than assumed. Labelling a
+    settlement-vs-greenspace result "wild" would misname the estimand on the
+    one table a reader looks at.
+    """
+    fallback = ("exposed", "reference")
+    if frame.empty or "habitat" not in frame.columns or "U" not in frame.columns:
+        return fallback
+    names = []
+    for code in (1.0, 0.0):
+        levels = sorted(set(frame.loc[frame["U"] == code, "habitat"].dropna().astype(str)))
+        names.append(levels[0] if len(levels) == 1 else None)
+    exposed, reference = names
+    if exposed is None or reference is None or exposed == reference:
+        # A pole holding several habitat levels is a legitimate configuration
+        # (require_known_habitat=False lumps everything else into reference),
+        # and it has no single name.
+        return fallback
+    return exposed, reference
+
+
 def reference_population(
     frame: pd.DataFrame,
     overlap_only: bool = True,
@@ -53,8 +79,9 @@ def reference_population(
     libs = frame.drop_duplicates(subset=["library_id"]).copy()
     if overlap_only:
         table = pd.crosstab(libs["host_species"], libs["habitat"])
-        if {"settlement", "wild"}.issubset(table.columns):
-            keep = table.index[(table["settlement"] > 0) & (table["wild"] > 0)]
+        exposed, reference = contrast_levels(frame)
+        if {exposed, reference}.issubset(table.columns):
+            keep = table.index[(table[exposed] > 0) & (table[reference] > 0)]
             if len(keep):
                 libs = libs[libs["host_species"].isin(keep)]
     if len(libs) > max_libraries:
@@ -189,18 +216,23 @@ def habitat_contrast(
     hdi_prob: float = 0.95,
     **kwargs: Any,
 ) -> dict[str, Any]:
-    """Standardized settlement-versus-wild contrast, overall and per family."""
+    """Standardized exposed-versus-reference contrast, overall and per family.
+
+    The two poles are named from the frame, so the table says which habitats
+    were actually compared rather than repeating the project's default pair.
+    """
+    exposed, reference = contrast_levels(frame)
     std = standardized_predictions(posterior, frame, **kwargs)
     if std.get("status") != "ok":
         return {"status": std.get("status", "failed"), "reason": std.get("reason"),
                 "table": pd.DataFrame(), "caveat": ESTIMAND_CAVEAT}
 
     rows: list[dict[str, Any]] = [
-        _summary_row("standardized detection probability (settlement)",
+        _summary_row(f"standardized detection probability ({exposed})",
                      std["p_settlement"], "probability", hdi_prob),
-        _summary_row("standardized detection probability (wild)",
+        _summary_row(f"standardized detection probability ({reference})",
                      std["p_wild"], "probability", hdi_prob),
-        _summary_row("standardized difference (settlement - wild)",
+        _summary_row(f"standardized difference ({exposed} - {reference})",
                      std["difference"], "probability difference", hdi_prob),
     ]
 

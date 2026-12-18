@@ -147,3 +147,44 @@ habitat_contrast:
 #   the reference and keep industrial as a sensitivity analysis, not the other
 #   way round. Set this pair explicitly for a Wuhan/Shenzhen run; do not change
 #   the shipped default to it.
+
+# ---------------------------------------------------------------------------
+# Per-dataset contrasts
+# ---------------------------------------------------------------------------
+# The default above is the project's stated estimand. Neither deposit that has
+# been built can reach it: He 2022 has no settlement arm, Xiang 2026 has no
+# wild arm, and under the default both produce a one-armed frame that the
+# guard in `build_analysis_frame` refuses to call estimable.
+#
+# The pair for a given dataset is therefore DECLARED here, per dataset id, and
+# selected with `--dataset <id>`. It is not inferred from whatever the deposit
+# happens to carry: a run names its dataset, the dataset's question is written
+# down in version control where a reviewer sees it, and the shipped default
+# stays untouched. A dataset id with no entry here is an error, not a silent
+# fall back to the default, because falling back would reintroduce exactly the
+# empty contrast this block exists to prevent.
+#
+# `rationale` is not decoration. It is copied into the run record and into the
+# QC report, so a result always travels with the reason its estimand was
+# chosen.
+dataset_contrasts:
+  wuhan_shenzhen_megacities:
+    exposed: settlement
+    reference: greenspace
+    rationale: >-
+      Urbanisation contrast. This deposit has no wild arm, so the project's
+      settlement-vs-wild estimand is unreachable. Greenspace is the nearest
+      available reference condition. settlement vs industrial is reachable and
+      better powered, but an industrial estate is a second kind of built land
+      rather than an ecological reference, so it is a sensitivity analysis.
+
+  he2022_game_animals:
+    exposed: agricultural
+    reference: wild
+    rationale: >-
+      Captivity contrast, NOT urbanisation. The axis in this deposit is the
+      Living condition column: farmed and bred animals against wild-caught
+      ones. It answers a different question from the Wuhan/Shenzhen run and
+      the two must not be pooled into one likelihood or reported as two
+      estimates of one quantity. Zoo libraries are a third category and are
+      excluded from the contrast rather than folded into either pole.

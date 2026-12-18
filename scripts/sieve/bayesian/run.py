@@ -59,6 +59,7 @@ def run_bayesian(
     draws: int | None = None,
     tune: int | None = None,
     chains: int | None = None,
+    cores: int | None = None,
     seed: int | None = None,
     host_covariance_path: str | Path | None = None,
     truth_path: str | Path | None = None,
@@ -74,7 +75,8 @@ def run_bayesian(
     comparisons = load_config(comparisons_config)
     priors = resolve_variant(priors_cfg, prior_variant)
     sampler = dict(priors_cfg.get("sampler") or {})
-    for key, value in (("draws", draws), ("tune", tune), ("chains", chains), ("seed", seed)):
+    for key, value in (("draws", draws), ("tune", tune), ("chains", chains),
+                       ("seed", seed), ("cores", cores)):
         if value is not None:
             sampler[key] = value
     gates = priors_cfg.get("convergence_gates") or {}

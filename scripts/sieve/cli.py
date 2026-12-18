@@ -68,7 +68,8 @@ def cmd_qc(args: argparse.Namespace) -> int:
     from sieve.qc.run import run_qc
 
     _print(run_qc(processed_dir=args.processed_dir, out_dir=args.out_dir,
-                  synthetic=args.synthetic, fail_on_critical=args.fail_on_critical))
+                  synthetic=args.synthetic, fail_on_critical=args.fail_on_critical,
+                  dataset=args.dataset))
     return 0
 
 
@@ -76,7 +77,8 @@ def cmd_matrix(args: argparse.Namespace) -> int:
     from sieve.quantify.matrix import run_matrix
 
     _print(run_matrix(processed_dir=args.processed_dir, out_dir=args.out_dir,
-                      resolution=args.resolution, synthetic=args.synthetic))
+                      resolution=args.resolution, synthetic=args.synthetic,
+                      dataset=args.dataset))
     return 0
 
 
@@ -86,7 +88,7 @@ def cmd_bayesian(args: argparse.Namespace) -> int:
     _print(run_bayesian(
         frame_path=args.frame, out_dir=args.out_dir, models=args.models,
         prior_variant=args.prior_variant, engine=args.engine, draws=args.draws,
-        tune=args.tune, chains=args.chains, seed=args.seed,
+        tune=args.tune, chains=args.chains, cores=args.cores, seed=args.seed,
         host_covariance_path=args.host_covariance, truth_path=args.truth,
         synthetic=args.synthetic, run_sensitivity=not args.no_sensitivity,
         skip_primary=args.skip_primary, processed_dir=args.processed_dir,
@@ -525,6 +527,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out-dir", required=True)
     p.add_argument("--synthetic", action="store_true")
     p.add_argument("--fail-on-critical", action="store_true")
+    p.add_argument("--dataset", default=None,
+                   help="dataset id whose declared habitat contrast to test "
+                        "(see dataset_contrasts in config/viral_filters.yaml)")
     p.set_defaults(func=cmd_qc)
 
     p = sub.add_parser("matrix", help="build the analysis frame and detection matrix")
@@ -532,6 +537,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out-dir", required=True)
     p.add_argument("--resolution", choices=["lineage", "family", "strict"], default="lineage")
     p.add_argument("--synthetic", action="store_true")
+    p.add_argument("--dataset", default=None,
+                   help="dataset id whose declared habitat contrast to use "
+                        "(see dataset_contrasts in config/viral_filters.yaml)")
     p.set_defaults(func=cmd_matrix)
 
     p = sub.add_parser("bayesian", help="fit the hierarchical detection models")
@@ -543,6 +551,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--draws", type=int, default=None)
     p.add_argument("--tune", type=int, default=None)
     p.add_argument("--chains", type=int, default=None)
+    p.add_argument("--cores", type=int, default=None,
+                   help="sampler worker processes; use 1 if PyMC's "
+                        "multiprocessing pool dies with EOFError")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--host-covariance", default=None)
     p.add_argument("--truth", default=None, help="synthetic ground-truth JSON for recovery")

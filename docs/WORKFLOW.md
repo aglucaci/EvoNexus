@@ -172,3 +172,69 @@ build, a mapping step, and explicit depth and coverage-breadth thresholds —
 and then rewriting G3 against those thresholds instead of against the
 deposit's metadata. Until that exists, `raw_reads` is a download mode, not an
 analysis mode, and the pipeline says so rather than implying otherwise.
+
+## Running a real dataset
+
+Every real run names its dataset. The project's shipped estimand is
+settlement versus wild, and **neither built deposit can reach it** — He 2022
+has no settlement arm, Xiang 2026 has no wild arm — so a run left on the
+default produces a one-armed frame that `build_analysis_frame` refuses to
+call estimable.
+
+The pair for each dataset is declared under `dataset_contrasts` in
+`config/viral_filters.yaml` and selected with `--dataset`. An id with no entry
+is an error rather than a fall back to the default: falling back is exactly
+how the empty contrast happens. The declared `rationale` is copied into the
+run record and the QC report, so a result always travels with the reason its
+estimand was chosen.
+
+```bash
+sieve fetch --only he2022_game_animals
+```
+
+```bash
+sieve build-he data/external/he2022_game_animals --out results/he/processed
+```
+
+```bash
+sieve qc --processed-dir results/he/processed --out-dir results/he/qc --dataset he2022_game_animals
+```
+
+```bash
+sieve matrix --processed-dir results/he/processed --out-dir results/he/matrix --dataset he2022_game_animals
+```
+
+```bash
+sieve bayesian --frame results/he/matrix/analysis_frame_lineage.parquet --out-dir results/he/bayesian --models M0 M3 --cores 1
+```
+
+For Wuhan/Shenzhen, substitute `build-xiang`,
+`data/external/wuhan_shenzhen_megacities` and
+`--dataset wuhan_shenzhen_megacities`.
+
+`--cores 1` is not a performance setting. PyMC's multiprocessing pool dies
+with an `EOFError` on this machine for the larger frame, and a dead worker
+surfaces as a missing output file rather than a clear failure, so the
+sequential path is the reliable one.
+
+### The gates still decide
+
+`sieve qc` is not a formality that a `--dataset` flag clears. With the
+declared pair, both deposits reach the gates on their own terms and both are
+stopped by one:
+
+| | G4 Exposure | G5 Overlap | verdict |
+|---|---|---|---|
+| He 2022, agricultural vs wild | pass — 175 / 31 libraries | **fail** — 29.1% of libraries in overlap-supported species, against a 30% floor | STOP |
+| Xiang 2026, settlement vs greenspace | **fail** — 7 greenspace libraries against a floor of 15; 66.2% habitat-classified against 70% | — | STOP |
+
+`primary_model_allowed` is `false` for both, so the pipeline routes to the
+descriptive branch and no habitat effect is claimed. Neither threshold was
+moved to change that. A gate tuned until the data passes is not a gate, and
+He failing by nine tenths of a percentage point is precisely the case where
+moving it would be most tempting and least defensible.
+
+The Bayesian stage can still be run by hand, as above, and both datasets fit.
+What comes out is a description of an under-powered comparison, not a
+released result: the posterior is real, the QC verdict next to it says why it
+is not reportable, and both belong in the same sentence.
