@@ -15,6 +15,11 @@ pyarrow>=14
 pyyaml>=6.0
 matplotlib>=3.8
 
+# Required, not optional: every deposit builder reads .xlsx through pandas,
+# and pandas ships Excel support only as an extra. Undeclared until
+# 2026-12-18; it went unnoticed because Anaconda's base environment has it.
+openpyxl>=3.1
+
 # tooling
 pytest>=7.4
 pytest-cov>=4.1

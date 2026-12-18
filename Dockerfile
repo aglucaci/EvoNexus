@@ -34,6 +34,12 @@ RUN micromamba install -y -n base -f /tmp/environment.yml \
 # The pipeline mounts the repository and sets PYTHONPATH itself, so the
 # package is not baked in: the image carries the environment, the run carries
 # the code. This keeps the image valid across code changes.
+#
+# One consequence: there is no `sieve` command inside the image, because that
+# entry point is created by `pip install -e .` and nothing is installed here.
+# The Nextflow processes all call `python -m sieve.cli ...`, which needs only
+# PYTHONPATH and works either way. Use `sieve` interactively, `python -m
+# sieve.cli` in anything that has to run in the container.
 ENV PATH=/opt/conda/bin:$PATH \
     PYTHONNOUSERSITE=1 \
     MPLBACKEND=Agg

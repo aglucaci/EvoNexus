@@ -67,18 +67,52 @@ discovery → download → harmonize → QC gates ─┬─ pass → inference �
 ## Quick start
 
 ```bash
-git clone https://github.com/aglucaci/Sieve.git
-cd Sieve
-conda env create -f environment.yml && conda activate sieve
+git clone https://github.com/aglucaci/EvoNexus.git
+cd EvoNexus
 ```
 
-Conda is recommended because the evolution workflow needs external tools
-(MAFFT, IQ-TREE 2, HyPhy) that pip cannot install. For the Python side
-alone:
+Then build the environment and install the package into it:
 
 ```bash
-python -m pip install -r requirements.txt
+conda env create -f environment.yml
 ```
+
+```bash
+conda activate sieve
+```
+
+```bash
+pip install -e .
+```
+
+**The third step is not optional.** The first two install dependencies; it is
+`pip install -e .` that builds the `sieve` command from `pyproject.toml` and
+puts it on your `PATH`. Without it there is no `sieve` command, only
+`PYTHONPATH=scripts python -m sieve.cli`.
+
+`-e` installs in editable mode, so the command always runs the code in your
+checkout — edit a module and the next `sieve` invocation uses it, with no
+reinstall. Drop the `-e` for a fixed copy.
+
+Check it:
+
+```bash
+sieve --version
+```
+
+Conda is recommended because the evolution and raw-read workflows need
+external tools (MAFFT, IQ-TREE 2, HyPhy, SRA Toolkit) that pip cannot
+install, and because `sieve fetch` needs `bsdtar` from libarchive to open
+publisher archives. For the Python side alone, in any virtual environment:
+
+```bash
+pip install -e ".[bayes,docs]"
+```
+
+The extras are `bayes` (PyMC/ArviZ, the intended sampler — without it the
+pipeline falls back to its built-in Pólya-Gamma Gibbs engine and records that
+it did), `docs` (python-docx, for `sieve bibliography`), `dev` (pytest and
+ruff) and `all`.
 
 Run the deterministic synthetic test — no downloads, a few minutes on a laptop:
 
@@ -94,13 +128,13 @@ Nextflow 24.x and 25.x run on Java 17–24. A mismatch fails with
 Or drive the same steps directly, without Nextflow:
 
 ```bash
-PYTHONPATH=scripts python -m sieve.cli acquire --out-dir results/test/acquisition --synthetic --offline
+sieve acquire --out-dir results/test/acquisition --synthetic --offline
 ```
 
 Check which sampler is available in your environment:
 
 ```bash
-PYTHONPATH=scripts python -m sieve.cli engines
+sieve engines
 ```
 
 ---
@@ -290,7 +324,7 @@ publication outputs.
 ## Testing
 
 ```bash
-PYTHONPATH=scripts python -m pytest tests -q
+pytest -q
 nextflow run . -profile test
 ```
 

@@ -132,25 +132,24 @@ Every process is a thin wrapper around one CLI subcommand, so the whole
 pipeline can be driven directly — useful for debugging a single step:
 
 ```bash
-export PYTHONPATH=scripts
-python -m sieve.cli acquire      --out-dir results/x/acquisition --synthetic --offline
-python -m sieve.cli harmonize    --inventory results/x/acquisition/inventory.json \
-                                    --raw-dir  results/x/acquisition/raw \
-                                    --out-dir  results/x/processed --skip-approval --synthetic
-python -m sieve.cli qc           --processed-dir results/x/processed --out-dir results/x/qc --synthetic
-python -m sieve.cli matrix       --processed-dir results/x/processed --out-dir results/x/matrix --synthetic
-python -m sieve.cli bayesian     --frame results/x/matrix/analysis_frame_lineage \
-                                    --out-dir results/x/bayesian --models M0 M3 --synthetic
-python -m sieve.cli connectivity --posterior-dir results/x/bayesian --model M3 \
-                                    --frame results/x/matrix/analysis_frame_lineage \
-                                    --out-dir results/x/connectivity --synthetic
-python -m sieve.cli validate     --frame results/x/matrix/analysis_frame_lineage \
-                                    --out-dir results/x/validation --posterior-dir results/x/bayesian --synthetic
-python -m sieve.cli evolution    --processed-dir results/x/processed --out-dir results/x/evolution --synthetic
-python -m sieve.cli report       --results-dir results/x
+sieve acquire      --out-dir results/x/acquisition --synthetic --offline
+sieve harmonize    --inventory results/x/acquisition/inventory.json \
+                      --raw-dir  results/x/acquisition/raw \
+                      --out-dir  results/x/processed --skip-approval --synthetic
+sieve qc           --processed-dir results/x/processed --out-dir results/x/qc --synthetic
+sieve matrix       --processed-dir results/x/processed --out-dir results/x/matrix --synthetic
+sieve bayesian     --frame results/x/matrix/analysis_frame_lineage \
+                      --out-dir results/x/bayesian --models M0 M3 --synthetic
+sieve connectivity --posterior-dir results/x/bayesian --model M3 \
+                      --frame results/x/matrix/analysis_frame_lineage \
+                      --out-dir results/x/connectivity --synthetic
+sieve validate     --frame results/x/matrix/analysis_frame_lineage \
+                      --out-dir results/x/validation --posterior-dir results/x/bayesian --synthetic
+sieve evolution    --processed-dir results/x/processed --out-dir results/x/evolution --synthetic
+sieve report       --results-dir results/x
 ```
 
-`python -m sieve.cli --help` lists every subcommand.
+`sieve --help` lists every subcommand.
 
 ## Resources
 

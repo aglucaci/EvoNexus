@@ -7,6 +7,36 @@ All notable changes to Sieve are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`pyproject.toml`, and a real `sieve` command.** The package had no build
+  metadata, so there was no way to install it: every documented invocation
+  was `PYTHONPATH=scripts python -m sieve.cli`. `pip install -e .` now puts
+  `sieve` on `PATH`, with extras `bayes` (PyMC/ArviZ/PyTensor), `docs`
+  (python-docx), `dev` and `all`. README, CONTRIBUTING, `docs/WORKFLOW.md`
+  and `docs/REPRODUCIBILITY.md` use the installed command throughout.
+- **`tests/test_packaging.py`** — reads the imports out of the source and
+  fails when one is declared nowhere, when a hard dependency is imported
+  nowhere, when an optional dependency is imported at module scope, or when
+  `environment.yml` does not cover `pyproject.toml`. This is the guard that
+  would have caught the openpyxl omission below.
+
+### Fixed
+- **`openpyxl` was required and declared nowhere.** Every deposit builder
+  reads .xlsx through pandas, and pandas ships Excel support only as an
+  extra, so it never arrives on its own. It went unnoticed because Anaconda's
+  base environment includes it — the defect was invisible exactly where the
+  code is developed and fatal exactly where it is first installed. Now
+  declared in `pyproject.toml`, `environment.yml`, `requirements.txt` and
+  `requirements-ci.txt`.
+- **`pytensor` was imported but undeclared**; now part of the `bayes` extra.
+- **`environment.yml` declared four packages nothing imports** — networkx,
+  biopython, xarray and netcdf4 — in the package, in `bin/`, or in any
+  Nextflow module. Removed; add one back when something imports it.
+- **`environment.yml` now installs libarchive**, which provides the `bsdtar`
+  that `sieve fetch` uses to open publisher archives.
+- **The README's clone URL pointed at `aglucaci/Sieve`**, which does not
+  exist. The repository is still `aglucaci/EvoNexus`.
+
+### Added
 - **`sieve fetch` — retrieve the registered deposits and pin them.** The
   registry recorded every artifact's URL, but those URLs were only ever
   followed by hand into a scratch directory. The real-deposit tests resolve

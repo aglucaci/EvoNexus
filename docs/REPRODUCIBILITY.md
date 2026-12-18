@@ -33,7 +33,7 @@ Pin with `environment.yml`. The exact versions used by a run are in every run
 record and in the report:
 
 ```bash
-PYTHONPATH=scripts python -m sieve.cli engines
+sieve engines
 ```
 
 Containers (`-profile docker` or `-profile singularity`) pin external tools:

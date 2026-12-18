@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sieve"
+version = "0.1.0"
+description = "Hierarchical Bayesian modelling of viral detection across habitats, with a three-state response"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "A. Lucaci" }]
+keywords = ["virology", "metagenomics", "bayesian", "ecology", "reproducibility"]
+
+# Only what the package actually imports. `openpyxl` is not optional: every
+# deposit builder reads .xlsx through pandas, and pandas does not pull it in.
+# It was undeclared until 2026-12-18 and went unnoticed because Anaconda's
+# base environment ships it — a fresh environment would have failed on the
+# first `sieve build-he`.
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "pyyaml>=6.0",
+    "pyarrow>=14",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+# The intended sampler. Without it the pipeline falls back to its built-in
+# Polya-Gamma Gibbs engine, which every artifact records; published results
+# should use PyMC/NUTS.
+bayes = ["pymc>=5.10", "arviz>=0.17", "pytensor>=2.18"]
+# `sieve bibliography` writes .docx. Every other command runs without it, and
+# the study-list builder says so rather than failing late.
+docs = ["python-docx>=1.1"]
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.3"]
+all = ["sieve[bayes,docs,dev]"]
+
+[project.scripts]
+sieve = "sieve.cli:main"
+
+[project.urls]
+Source = "https://github.com/aglucaci/EvoNexus"
+
+# The package lives under scripts/ rather than at the repository root, so that
+# the Nextflow processes and the Python package sit side by side without the
+# workflow files shadowing an import.
+[tool.setuptools]
+package-dir = { "" = "scripts" }
+
+[tool.setuptools.packages.find]
+where = ["scripts"]
+include = ["sieve*"]
+
+# Deliberately no [tool.pytest.ini_options] or [tool.ruff] here. Both tools
+# already read a dedicated file — pytest.ini and ruff.toml — and both of those
+# take precedence over this one. A second copy would not fail; it would be
+# silently ignored, which is worse.

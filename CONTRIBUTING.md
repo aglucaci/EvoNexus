@@ -23,7 +23,8 @@ description, not just passing tests.
 ```bash
 conda env create -f environment.yml
 conda activate sieve
-PYTHONPATH=scripts python -m pytest tests -q
+pip install -e ".[dev]"
+pytest -q
 nextflow run . -profile test
 ```
 

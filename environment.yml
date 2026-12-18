@@ -1,9 +1,17 @@
 # Sieve runtime environment.
-#   conda env create -f environment.yml && conda activate sieve
 #
-# PyMC/ArviZ are the intended sampling engine. Without them the pipeline still
-# runs on its built-in Polya-Gamma Gibbs sampler, which is recorded in every
-# artifact — but published results should use PyMC/NUTS.
+#   conda env create -f environment.yml
+#   conda activate sieve
+#   pip install -e .          # puts the `sieve` command on PATH
+#
+# The last step is not optional. Everything above installs dependencies; it
+# is `pip install -e .` that builds the `sieve` entry point from
+# pyproject.toml. Without it you are back to `PYTHONPATH=scripts python -m
+# sieve.cli`.
+#
+# PyMC/ArviZ are the intended sampling engine. Without them the pipeline
+# still runs on its built-in Polya-Gamma Gibbs sampler, which is recorded in
+# every artifact — but published results should use PyMC/NUTS.
 name: sieve
 channels:
   - conda-forge
@@ -12,30 +20,39 @@ dependencies:
   - python=3.11
   - pip
 
-  # core
+  # core — everything the package imports
   - numpy>=1.26
   - pandas>=2.1
   - scipy>=1.11
   - pyarrow>=14
   - pyyaml>=6.0
   - matplotlib>=3.8
-  - networkx>=3.2
+  # Required, not optional: every deposit builder reads .xlsx through pandas,
+  # and pandas does not pull this in. It was missing from this file until
+  # 2026-12-18 and nobody noticed, because Anaconda's base environment ships
+  # it — a genuinely fresh env failed on the first `sieve build-he`.
+  - openpyxl>=3.1
+  # `sieve fetch` lifts single members out of publisher archives (Xiang's
+  # OTUtable.xlsx lives only inside a RAR). libarchive provides bsdtar, which
+  # reads RAR5 and writes to stdout.
+  - libarchive>=3.7
 
   # Bayesian inference
   - pymc>=5.10
   - arviz>=0.17
   - pytensor>=2.18
   - numpyro>=0.13          # optional alternative NUTS backend
-  - xarray>=2023.12
-  - netcdf4>=1.6
 
-  # sequence handling and phylogenetics
-  - biopython>=1.83
+  # Word output for `sieve bibliography`. Optional: every other command runs
+  # without it, and the study-list builder says so rather than failing late.
+  - python-docx>=1.1
+
+  # External tools for the evolution and raw_reads workflows. These are
+  # called by Nextflow processes, not imported by the Python package, so a
+  # pip-only install will not have them.
   - mafft>=7.520
   - iqtree>=2.2.2
   - hyphy>=2.5.60
-
-  # optional raw-read workflow
   - sra-tools>=3.0
   - fastp>=0.23
   - bowtie2>=2.5
@@ -48,3 +65,8 @@ dependencies:
   - pytest>=7.4
   - pytest-cov>=4.1
   - ruff>=0.3
+
+# Removed 2026-12-18: networkx, biopython, xarray and netcdf4 were declared
+# here but imported nowhere in the package, in bin/, or in any Nextflow
+# module. They cost install time and implied dependencies the project does
+# not have. Add one back when something actually imports it.
