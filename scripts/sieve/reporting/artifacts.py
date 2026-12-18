@@ -98,6 +98,25 @@ class ArtifactStore:
     def contrast_metadata(self) -> dict[str, Any] | None:
         return self.json("bayesian", "habitat_contrast_metadata.json")
 
+    def contrast_levels(self) -> tuple[str, str]:
+        """The habitat pole names this run actually compared.
+
+        The figures hard-coded ``settlement``/``wild``, so a run of any other
+        pair was drawn with the default names on its axes and, worse, its
+        reference libraries were filtered out by name and silently vanished
+        from the panels that select on habitat.
+        """
+        for source, keys in (
+            (self.contrast_metadata(), ("exposed", "reference")),
+            ((self.matrix_metadata() or {}).get("contrast"), ("exposed", "reference")),
+            ((self.qc() or {}).get("habitat_contrast"), ("exposed", "reference")),
+        ):
+            if isinstance(source, dict):
+                exposed, reference = source.get(keys[0]), source.get(keys[1])
+                if exposed and reference and exposed != reference:
+                    return str(exposed), str(reference)
+        return "settlement", "wild"
+
     def raw_rates(self) -> pd.DataFrame | None:
         return self.table("bayesian", "raw_detection_rates")
 

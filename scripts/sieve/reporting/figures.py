@@ -114,8 +114,9 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     _panel_label(ax, "a")
     per_site = libs.groupby("site_id").size().rename("n_libraries").reset_index()
     geo = sites.merge(per_site, on="site_id", how="left").fillna({"n_libraries": 0})
-    for habitat, colour in (("settlement", palette.get("settlement", "#B4503C")),
-                            ("wild", palette.get("wild", "#2F6B5E")),
+    exposed, reference = store.contrast_levels()
+    for habitat, colour in ((exposed, palette.get("settlement", "#B4503C")),
+                            (reference, palette.get("wild", "#2F6B5E")),
                             ("unknown", palette.get("light", "#C9C9C9"))):
         sub = geo[geo["habitat"] == habitat]
         if not len(sub):
@@ -136,11 +137,11 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     overlap = pd.crosstab(
         merged["host_species_resolved"].fillna("unknown"), merged["habitat"].fillna("unknown")
     )
-    for col in ("settlement", "wild"):
+    for col in (exposed, reference):
         if col not in overlap.columns:
             overlap[col] = 0
-    overlap = overlap.sort_values(["settlement", "wild"], ascending=False).head(14)
-    display = overlap[[c for c in ("settlement", "wild", "unknown") if c in overlap.columns]]
+    overlap = overlap.sort_values([exposed, reference], ascending=False).head(14)
+    display = overlap[[c for c in (exposed, reference, "unknown") if c in overlap.columns]]
     ax.imshow(display.to_numpy(), aspect="auto", cmap="Greys")
     ax.set_xticks(range(display.shape[1]))
     ax.set_xticklabels(display.columns, rotation=30, ha="right")
@@ -162,8 +163,8 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
         pd.to_numeric(depth["effective_depth"], errors="coerce").clip(lower=1)
     )
     groups, labels, colours = [], [], []
-    for habitat, colour in (("settlement", palette.get("settlement", "#B4503C")),
-                            ("wild", palette.get("wild", "#2F6B5E"))):
+    for habitat, colour in ((exposed, palette.get("settlement", "#B4503C")),
+                            (reference, palette.get("wild", "#2F6B5E"))):
         values = depth.loc[depth["habitat"] == habitat, "log10_effective_depth"].dropna()
         if len(values):
             groups.append(values.to_numpy())
@@ -232,6 +233,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
                 "files": _save(fig, out_dir, "Figure2", style), "source_tables": {}}
 
     palette = style.get("palette", {})
+    exposed, reference = store.contrast_levels()
     gs = GridSpec(2, 2, figure=fig, hspace=0.5, wspace=0.55)
     sources: dict[str, pd.DataFrame] = {}
 
@@ -239,8 +241,8 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax = fig.add_subplot(gs[0, 0])
     _panel_label(ax, "a")
     for i, (habitat, colour) in enumerate(
-        (("settlement", palette.get("settlement", "#B4503C")),
-         ("wild", palette.get("wild", "#2F6B5E")))
+        ((exposed, palette.get("settlement", "#B4503C")),
+         (reference, palette.get("wild", "#2F6B5E")))
     ):
         values = raw.loc[raw["habitat"] == habitat, "detection_rate"].dropna()
         if not len(values):
@@ -250,7 +252,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
                    s=4, color=colour, alpha=0.6)
         ax.hlines(values.mean(), i - 0.25, i + 0.25, color="black", linewidth=1.2)
     ax.set_xticks([0, 1])
-    ax.set_xticklabels(["settlement", "wild"])
+    ax.set_xticklabels([exposed, reference])
     ax.set_ylabel("Per-library detection rate")
     ax.set_title("Unadjusted detections", fontsize=7)
     sources["Figure2a_raw"] = raw
@@ -259,8 +261,8 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax = fig.add_subplot(gs[0, 1])
     _panel_label(ax, "b")
     for colour, column, label in (
-        (palette.get("settlement", "#B4503C"), "p_settlement", "settlement"),
-        (palette.get("wild", "#2F6B5E"), "p_wild", "wild"),
+        (palette.get("settlement", "#B4503C"), "p_settlement", exposed),
+        (palette.get("wild", "#2F6B5E"), "p_wild", reference),
     ):
         if column in draws:
             ax.hist(draws[column], bins=40, color=colour, alpha=0.6, label=label, density=True)
@@ -292,7 +294,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax.set_yticks(y)
     ax.set_yticklabels(forest["label"], fontsize=6)
     ax.invert_yaxis()
-    ax.set_xlabel("Settlement − wild (probability difference)")
+    ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference} (probability difference)")
     ax.set_title("Posterior contrast, 95% HDI", fontsize=7)
     sources["Figure2c_contrast"] = forest
 
@@ -325,7 +327,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
         ax.axis("off")
         ax.text(0.5, 0.5, "Sensitivity analyses not generated", ha="center", va="center",
                 fontsize=7, color="#B4503C")
-    ax.set_xlabel("Settlement − wild")
+    ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
     ax.set_title("Sensitivity", fontsize=7)
 
     fig.suptitle("Figure 2 · Bayesian inference of habitat-associated detection",

@@ -260,10 +260,17 @@ def psis_loo(log_lik: np.ndarray) -> dict[str, Any]:
         arr = arr[None, ...]
     _n_chain, _n_draw, n_obs = arr.shape
 
+    az_error: str | None = None
     if az is not None:
         try:
-
+            # ArviZ needs a posterior group to infer the chain/draw dims, even
+            # when only the log-likelihood is used. Without one it raises
+            # "Must be able to extract a posterior group from data", which the
+            # fallback below reported as ArviZ being uninstalled -- so every
+            # LOO here was plain IS-LOO, with no Pareto-k, blaming the wrong
+            # cause.
             idata = az.from_dict(
+                posterior={"_lp": np.zeros(arr.shape[:2])},
                 log_likelihood={"y": arr},
             )
             res = az.loo(idata, pointwise=True)
@@ -276,8 +283,8 @@ def psis_loo(log_lik: np.ndarray) -> dict[str, Any]:
                 "n_obs": n_obs,
                 "pointwise": np.asarray(res.loo_i).tolist() if hasattr(res, "loo_i") else None,
             }
-        except Exception:
-            pass
+        except Exception as exc:  # reported in the caveat, not swallowed
+            az_error = f"{type(exc).__name__}: {exc}"
 
     flat = arr.reshape(-1, n_obs)
     s = flat.shape[0]
@@ -298,8 +305,10 @@ def psis_loo(log_lik: np.ndarray) -> dict[str, Any]:
         "n_obs": n_obs,
         "pointwise": elpd_i.tolist(),
         "caveat": (
-            "ArviZ is not installed; this is plain importance-sampled LOO without "
-            "Pareto smoothing or k diagnostics. Install ArviZ for published results."
+            "plain importance-sampled LOO without Pareto smoothing or k "
+            "diagnostics; not for published results. Reason: "
+            + (f"ArviZ failed ({az_error})" if az_error
+               else "ArviZ is not installed")
         ),
     }
 

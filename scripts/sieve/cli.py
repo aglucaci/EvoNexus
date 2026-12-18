@@ -125,7 +125,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
         frame_path=args.frame, out_dir=args.out_dir, posterior_dir=args.posterior_dir,
         model=args.model, group_columns=args.group_columns, n_folds=args.folds,
         engine=args.engine, draws=args.draws, tune=args.tune, chains=args.chains,
-        synthetic=args.synthetic,
+        cores=args.cores, synthetic=args.synthetic,
     ))
     return 0
 
@@ -614,6 +614,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", default="M3")
     p.add_argument("--group-columns", nargs="*", default=["site_id"])
     p.add_argument("--folds", type=int, default=5)
+    p.add_argument("--cores", type=int, default=None,
+                   help="sampler worker processes; use 1 if folds fail with EOFError")
     p.add_argument("--engine", default="auto")
     p.add_argument("--draws", type=int, default=None)
     p.add_argument("--tune", type=int, default=None)

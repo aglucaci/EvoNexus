@@ -226,7 +226,7 @@ def run_qc(
         record.add_output(p, role="qc")
 
     for r in report.critical_failures:
-        record.error(f"{r.gate_id} ({r.name}) failed: {'; '.join(r.failures)}")
+        record.verdict(f"{r.gate_id} ({r.name}) failed: {'; '.join(r.failures)}")
     for r in report.warnings:
         record.warn(f"{r.gate_id} ({r.name}): {'; '.join(r.failures)}")
 

@@ -188,6 +188,7 @@ def run_validation(
     draws: int | None = None,
     tune: int | None = None,
     chains: int | None = None,
+    cores: int | None = None,
     synthetic: bool = False,
 ) -> dict[str, Any]:
     out = Path(out_dir)
@@ -220,7 +221,11 @@ def run_validation(
     comparisons = load_config(comparisons_config)
     priors = resolve_variant(priors_cfg, prior_variant)
     sampler = dict(priors_cfg.get("sampler") or {})
-    for key, value in (("draws", draws), ("tune", tune), ("chains", chains)):
+    # cores: PyMC's multiprocessing pool dies with EOFError on these frames,
+    # and every fold then fails silently as "not estimable". cores=1 is the
+    # same workaround sieve bayesian needs.
+    for key, value in (("draws", draws), ("tune", tune), ("chains", chains),
+                       ("cores", cores)):
         if value is not None:
             sampler[key] = value
     terms = ((comparisons.get("models") or {}).get(model) or {}).get("terms") or []

@@ -186,6 +186,15 @@ def report_lines(result: dict[str, Any]) -> list[str]:
             lines.append(f"            {stage['reason']}")
     lines.append("")
     if not result["primary_model_allowed"]:
-        lines.append("QC STOP: a critical gate failed. Any posterior here "
-                     "describes the data; it is not a released estimate.")
+        lines.append(
+            "QC STOP -- this run succeeded. A critical gate measured the "
+            "deposit and it did not clear the threshold, so the primary model "
+            "was not fitted. That is a finding about the data, not a failure "
+            "of the pipeline."
+        )
+        if not result["fitted"]:
+            lines.append("To fit anyway: re-run with --despite-gates --cores 1.")
+        else:
+            lines.append("Fitted under --despite-gates: any posterior here "
+                         "describes the data; it is not a released estimate.")
     return lines

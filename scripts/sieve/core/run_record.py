@@ -119,6 +119,16 @@ class RunRecord:
         self.messages.append({"level": "warning", "message": message})
         print(f"[sieve][WARN] {message}", file=sys.stderr, flush=True)
 
+    def verdict(self, message: str) -> None:
+        """A gate's finding about the data — not a failure of the software.
+
+        A QC gate that fails is the pipeline working: it has measured the
+        deposit and found it wanting. Printing that as [ERROR] made a correct,
+        designed outcome read as a crash, which is how it was in fact read.
+        """
+        self.messages.append({"level": "gate_failure", "message": message})
+        print(f"[sieve][GATE FAIL] {message}", file=sys.stderr, flush=True)
+
     def error(self, message: str) -> None:
         self.messages.append({"level": "error", "message": message})
         print(f"[sieve][ERROR] {message}", file=sys.stderr, flush=True)
