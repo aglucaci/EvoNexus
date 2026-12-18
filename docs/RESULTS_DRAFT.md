@@ -53,7 +53,9 @@ p_direction 0.782. Xiang 2026, settlement minus greenspace: **0.0590
 of libraries in host species present at both poles against a floor of 30%,
 and warns on G6 for having no batch variable. Xiang fails G4 (exposure) on
 two counts: 7 greenspace libraries against a floor of 15, and 66.2% of
-libraries carrying a classified habitat against a floor of 70%. Every
+libraries carrying a classified habitat against a floor of 70%. Each
+failing cell prints the value it reached and the bound it had to clear, so
+He's one-point miss on G5 is distinguishable from Xiang's halved G4. Every
 posterior in this document was therefore fitted under `--despite-gates`.
 These are not released estimates.
 

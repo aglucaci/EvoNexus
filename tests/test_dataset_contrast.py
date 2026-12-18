@@ -275,3 +275,58 @@ def test_overlap_only_still_empties_a_frame_with_no_shared_species():
         "virus_unit": ["v1", "v1"],
     })
     assert apply_restriction(frame, "overlap_only").empty
+
+
+# ---------------------------------------------------------------------------
+# Gate margins: how far a failing gate is from its own threshold
+# ---------------------------------------------------------------------------
+
+def _gate_records():
+    """Every stored gate record from the deposits that have been run."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    for path in sorted((root / "results").glob("*/qc/qc_gates.json")):
+        for gate in json.loads(path.read_text()).get("gates", []):
+            yield path.parent.parent.name, gate
+
+
+def test_a_failing_gate_reports_at_least_one_failing_margin():
+    """A gate that stopped the run must be able to say by how much.
+
+    The margin is derived from the same thresholds and metrics the failure
+    text is written from, so the two cannot disagree without one of them
+    being wrong.
+    """
+    seen = 0
+    for dataset, gate in _gate_records():
+        margins = gate.get("margins")
+        if margins is None:  # a record written before margins existed
+            continue
+        seen += 1
+        failing = [m for m in margins if not m["passed"]]
+        if gate["failures"]:
+            assert failing, f"{dataset} {gate['gate_id']} failed with no margin"
+        else:
+            assert not failing, (
+                f"{dataset} {gate['gate_id']} passed but reports a failing margin")
+    if seen:
+        assert seen >= 7
+
+
+def test_the_binding_margin_is_the_one_that_misses_by_most():
+    from sieve.qc.gates import binding_margin, format_margin
+
+    margins = [
+        {"label": "near", "value": 0.29, "bound": 0.30, "direction": "min",
+         "kind": "fraction", "passed": False, "shortfall": 0.033},
+        {"label": "far", "value": 7.0, "bound": 15.0, "direction": "min",
+         "kind": "count", "passed": False, "shortfall": 0.533},
+        {"label": "fine", "value": 1.0, "bound": 0.5, "direction": "min",
+         "kind": "fraction", "passed": True, "shortfall": 0.0},
+    ]
+    assert binding_margin(margins)["label"] == "far"
+    assert format_margin(margins[0]) == "29% vs 30% floor"
+    assert format_margin(margins[1], multiline=True) == "7\nfloor 15"
+    assert binding_margin([m for m in margins if m["passed"]]) is None

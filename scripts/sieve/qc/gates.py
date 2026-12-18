@@ -26,6 +26,7 @@ class GateResult:
     metrics: dict[str, Any] = field(default_factory=dict)
     failures: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    margins: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def status(self) -> str:
@@ -44,6 +45,7 @@ class GateResult:
             "metrics": self.metrics,
             "failures": self.failures,
             "notes": self.notes,
+            "margins": self.margins,
         }
 
 
@@ -212,7 +214,7 @@ def _gate_g4(t: Tables, th: dict[str, Any],
         failures.append(
             f"only {metrics['known_habitat_fraction']:.1%} of libraries have a "
             f"classified habitat (floor "
-            f"{th.get('min_known_habitat_fraction', 0.7):.0%}); the rest cannot enter "
+            f"{th.get('min_known_habitat_library_fraction', 0.7):.0%}); the rest cannot enter "
             "the contrast at all"
         )
     for level in contrast:
@@ -344,6 +346,116 @@ def _gate_g7(t: Tables, th: dict[str, Any],
     return metrics, failures
 
 
+# ---------------------------------------------------------------------------
+# margins: how far each gate is from its own threshold
+# ---------------------------------------------------------------------------
+# A gate's status says whether it passed; the margin says by how much it
+# missed, which is the number a reader needs to judge whether a failure is a
+# near miss or a structural one. Thresholds and metrics are already paired
+# here, so the margin is derived once and travels in the gate record rather
+# than being re-parsed out of the failure text downstream.
+#
+# Each entry is (threshold key, metric accessor, direction, kind, label).
+# "min" means the metric must be at least the bound; "max" means at most.
+_MARGIN_SPECS: dict[str, tuple[tuple[str, str, str, str, str], ...]] = {
+    "G1": (
+        ("max_orphan_detection_fraction", "orphan_detection_fraction", "max", "fraction", "orphan detections"),
+        ("max_library_without_host_fraction", "libraries_without_host_fraction", "max", "fraction", "libraries without a host"),
+        ("max_host_without_site_fraction", "hosts_without_site_fraction", "max", "fraction", "hosts without a site"),
+    ),
+    "G2": (
+        ("max_unknown_pool_status_fraction", "unknown_pool_status_fraction", "max", "fraction", "unknown pool status"),
+        ("max_unknown_host_species_fraction", "unknown_host_species_fraction", "max", "fraction", "unknown host species"),
+    ),
+    "G3": (
+        ("min_valid_negative_fraction", "valid_negative_fraction", "min", "fraction", "assay-tested negatives"),
+        ("min_positive_cells", "n_positive", "min", "count", "positive cells"),
+        ("max_unassessable_fraction", "unassessable_fraction", "max", "fraction", "unassessable cells"),
+    ),
+    "G4": (
+        ("min_known_habitat_library_fraction", "known_habitat_fraction", "min", "fraction", "habitat classified"),
+        ("min_libraries_per_habitat", "libraries_per_habitat@pole", "min", "count", "libraries in the thinner pole"),
+        ("min_sites_per_habitat", "sites_per_habitat@pole", "min", "count", "sites in the thinner pole"),
+    ),
+    "G5": (
+        ("min_overlapping_host_species", "n_overlapping_species", "min", "count", "species at both poles"),
+        ("min_overlap_library_fraction", "overlap_library_fraction", "min", "fraction", "libraries in shared species"),
+    ),
+    "G6": (
+        ("max_libraries_per_host_without_grouping", "max_libraries_per_pool", "max", "count", "libraries per pool"),
+        ("require_batch_variable", "sequencing_batch_available", "min", "flag", "batch variable"),
+    ),
+    "G7": (
+        ("min_eligible_lineages", "n_eligible", "min", "count", "eligible lineages"),
+        ("max_unclassified_fraction", "unclassified_fraction", "max", "fraction", "lineages without a family"),
+    ),
+}
+
+
+def _metric_value(metrics: dict[str, Any], accessor: str,
+                  contrast: tuple[str, str]) -> float | None:
+    """Resolve one metric, including the per-pole minimum G4 is judged on."""
+    if accessor.endswith("@pole"):
+        table = metrics.get(accessor[:-len("@pole")]) or {}
+        if not isinstance(table, dict):
+            return None
+        # The gate fails on whichever pole is thinner, so that is the margin.
+        return float(min(int(table.get(level, 0)) for level in contrast))
+    value = metrics.get(accessor)
+    if isinstance(value, bool):
+        return 1.0 if value else 0.0
+    if isinstance(value, int | float):
+        return float(value)
+    return None
+
+
+def _margins_for(gate_id: str, metrics: dict[str, Any], thresholds: dict[str, Any],
+                 contrast: tuple[str, str]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for key, accessor, direction, kind, label in _MARGIN_SPECS.get(gate_id, ()):
+        if key not in thresholds:
+            continue
+        bound = thresholds[key]
+        bound = 1.0 if bound is True else 0.0 if bound is False else float(bound)
+        value = _metric_value(metrics, accessor, contrast)
+        if value is None:
+            continue
+        passed = value >= bound if direction == "min" else value <= bound
+        # Distance past the bound, scaled so gates measured in different units
+        # can be ranked against one another.
+        scale = abs(bound) or 1.0
+        shortfall = 0.0 if passed else abs(value - bound) / scale
+        out.append({
+            "label": label, "metric": accessor, "value": value, "bound": bound,
+            "direction": direction, "kind": kind, "passed": passed,
+            "shortfall": shortfall,
+        })
+    return out
+
+
+def format_margin(margin: dict[str, Any], *, multiline: bool = False) -> str:
+    """The value reached, against the bound it had to clear.
+
+    ``multiline`` splits the phrase over two lines for somewhere narrow, such
+    as a heat-map cell, where the one-line form would run into its neighbour.
+    """
+    word = "floor" if margin["direction"] == "min" else "max"
+    if margin["kind"] == "flag":
+        return "absent" if not margin["value"] else "present"
+    fmt = "{:.0%}" if margin["kind"] == "fraction" else "{:.0f}"
+    value, bound = fmt.format(margin["value"]), fmt.format(margin["bound"])
+    sep = "\n" if multiline else " vs "
+    return f"{value}{sep}{word} {bound}" if multiline else f"{value} vs {bound} {word}"
+
+
+def binding_margin(margins: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The failing margin that misses by the most -- the one that decides."""
+    failing = [m for m in margins if not m["passed"]]
+    if not failing:
+        return None
+    return max(failing, key=lambda m: m["shortfall"])
+
+
 _GATE_FUNCS: dict[str, Callable[[Tables, dict[str, Any]], tuple[dict[str, Any], list[str]]]] = {
     "G1": _gate_g1,
     "G2": _gate_g2,
@@ -385,6 +497,7 @@ def evaluate_gates(tables: Tables, config: dict[str, Any],
                 metrics=metrics,
                 failures=failures,
                 notes=[f"thresholds: {thresholds}"] if thresholds else [],
+                margins=_margins_for(gate_id, metrics, thresholds, contrast),
             )
         )
     results.sort(key=lambda r: r.gate_id)

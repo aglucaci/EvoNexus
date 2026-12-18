@@ -22,6 +22,7 @@ from matplotlib.colors import ListedColormap
 from matplotlib.gridspec import GridSpec
 
 from sieve.core.io import write_json, write_table
+from sieve.qc.gates import binding_margin, format_margin
 from sieve.reporting.artifacts import ArtifactStore
 
 MM = 1 / 25.4
@@ -201,7 +202,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     # (b) gate outcomes, with the margin by which each failure failed
     ax = fig.add_subplot(gs[0, 1])
     _panel_label(ax, "b")
-    rows, labels = [], []
+    rows, margins, all_margins, labels = [], [], [], []
     for s in stores:
         qc = s.qc() or {}
         gates = qc.get("gates") or []
@@ -209,6 +210,12 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             continue
         labels.append(_dataset_label(s))
         rows.append({g["gate_id"]: g["status"] for g in gates})
+        # The margin by which a failing gate missed. A traffic light says a
+        # gate failed; the margin says whether it was a near miss or a
+        # structural one, which is what decides whether more data would help.
+        margins.append({g["gate_id"]: binding_margin(g.get("margins") or [])
+                        for g in gates})
+        all_margins.append({g["gate_id"]: (g.get("margins") or []) for g in gates})
     if rows:
         gate_ids = sorted({k for r in rows for k in r})
         codes = {"pass": 0, "warn": 1, "fail": 2}
@@ -220,17 +227,43 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.set_xticklabels(gate_ids, fontsize=5.5)
         ax.set_yticks(range(len(labels)))
         ax.set_yticklabels(labels, fontsize=5.5)
+        margin_rows: list[dict[str, Any]] = []
         for i in range(grid.shape[0]):
-            for j in range(grid.shape[1]):
-                ax.text(j, i, "pass warn fail".split()[grid[i, j]],
-                        ha="center", va="center", fontsize=4.5, color="white")
+            for j, gate_id in enumerate(gate_ids):
+                status = "pass warn fail".split()[grid[i, j]]
+                margin = margins[i].get(gate_id) if i < len(margins) else None
+                if margin is None:
+                    ax.text(j, i, status, ha="center", va="center",
+                            fontsize=4.5, color="white")
+                    continue
+                # A passing gate's margin is uninformative clutter; only the
+                # cells that stopped the analysis carry their number.
+                ax.text(j, i, status, ha="center", va="bottom", fontsize=4.5,
+                        color="white", fontweight="bold")
+                ax.text(j, i, format_margin(margin, multiline=True),
+                        ha="center", va="top", fontsize=4.0, color="white",
+                        linespacing=1.25)
+                # The cell has room for one number; the table keeps every
+                # count a gate failed on, so nothing is lost by choosing.
+                for m in all_margins[i].get(gate_id, []):
+                    if m["passed"]:
+                        continue
+                    margin_rows.append({
+                        "dataset": labels[i], "gate_id": gate_id, "status": status,
+                        "criterion": m["label"], "value": m["value"],
+                        "bound": m["bound"], "direction": m["direction"],
+                        "shown_in_panel": m is margin})
         sources["Figure1b_gates"] = pd.DataFrame(rows, index=labels).reset_index()
+        if margin_rows:
+            sources["Figure1b_margins"] = pd.DataFrame(margin_rows)
     else:
         ax.axis("off")
     ax.set_title("Quality gates: neither deposit is admissible", fontsize=7)
-    _caption(ax, "Seven checks run before any model is fitted. One red cell is\n"
-                 "enough to stop the primary model: the estimates in panel a were\n"
-                 "produced only by overriding that stop.")
+    _caption(ax, "Seven checks run before any model is fitted. A failing cell carries\n"
+                 "the value it reached and the bound it had to clear -- where a gate\n"
+                 "fails on several counts, the one it misses by most. A near miss can\n"
+                 "then be told from a structural gap. One red cell stops the primary\n"
+                 "model: panel a was produced only by overriding that stop.")
 
     # (c) which arms each deposit actually holds, against the target estimand
     ax = fig.add_subplot(gs[1, 0])
@@ -812,7 +845,7 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.set_ylabel("Fitted model")
     sources["Figure6c_null"] = pairs
     if perm is not None and len(perm):
-        sources["Figure3c_permutation_null"] = perm
+        sources["Figure6c_permutation_null"] = perm
     ax.set_title("Connectivity against its null", fontsize=7)
 
     # (d) connectivity vs phylogenetic distance
