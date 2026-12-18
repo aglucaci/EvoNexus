@@ -50,6 +50,31 @@ def _new_figure(style: dict[str, Any]) -> plt.Figure:
     )
 
 
+def _grid(fig: plt.Figure, hspace: float = 0.62, wspace: float = 0.42) -> GridSpec:
+    """A 2x2 grid that leaves room for the takeaway band and panel captions."""
+    return GridSpec(2, 2, figure=fig, hspace=hspace, wspace=wspace,
+                    top=0.845, bottom=0.155, left=0.10, right=0.96)
+
+
+def _takeaway(fig: plt.Figure, text: str) -> None:
+    """The figure's single conclusion, in plain language, above the panels.
+
+    A reader who takes nothing else from the figure should take this. It is
+    deliberately a sentence rather than a label: the panels already carry the
+    labels, and what was missing was what they add up to.
+    """
+    fig.text(0.5, 0.905, text, ha="center", va="center", fontsize=7.6,
+             color="#1F3A44", wrap=True,
+             bbox={"boxstyle": "round,pad=0.55", "facecolor": "#EEF3F5",
+                   "edgecolor": "#BBD0D6", "linewidth": 0.7})
+
+
+def _caption(ax: plt.Axes, text: str) -> None:
+    """What this panel means, under the panel, in words not jargon."""
+    ax.text(0.0, -0.30, text, transform=ax.transAxes, fontsize=5.3,
+            color="#50646C", va="top", ha="left", wrap=True)
+
+
 def _panel_label(ax: plt.Axes, letter: str) -> None:
     ax.text(-0.12, 1.08, letter, transform=ax.transAxes, fontsize=9, fontweight="bold",
             va="top", ha="left")
@@ -133,7 +158,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 
     palette = style.get("palette", {})
     fig = _new_figure(style)
-    gs = GridSpec(2, 2, figure=fig, hspace=0.55, wspace=0.5)
+    gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
 
     # (a) the contrasts against zero -- the headline
@@ -141,20 +166,35 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     _panel_label(ax, "a")
     frame = pd.DataFrame(results)
     y = np.arange(len(frame))
-    ax.errorbar(frame["mean"], y,
-                xerr=[frame["mean"] - frame["low"], frame["high"] - frame["mean"]],
-                fmt="o", markersize=4, linewidth=1.2,
-                color=palette.get("settlement", "#B4503C"))
-    ax.axvline(0.0, color="#999999", linewidth=0.8, linestyle="--")
+    # A shaded band at zero, so "the interval touches no difference" is
+    # something a reader sees rather than something they measure by eye.
+    span = max(abs(frame["high"].max()), abs(frame["low"].min())) or 1.0
+    ax.axvspan(-span * 0.012, span * 0.012, color="#9AA7AD", alpha=0.25, zorder=0)
+    ax.axvline(0.0, color="#5A6B72", linewidth=0.9, linestyle="--", zorder=1)
+    for i, r in enumerate(results):
+        crosses = r["low"] <= 0 <= r["high"]
+        colour = (palette.get("settlement", "#B4503C") if crosses
+                  else palette.get("wild", "#2F6B5E"))
+        ax.plot([r["low"], r["high"]], [i, i], linewidth=2.6, color=colour,
+                solid_capstyle="round", alpha=0.45, zorder=2)
+        ax.plot([r["mean"]], [i], marker="o", markersize=5, color=colour, zorder=3)
+        ax.annotate("includes zero" if crosses else "excludes zero",
+                    (r["low"], i), fontsize=5, va="bottom", ha="left",
+                    xytext=(0, 6), textcoords="offset points",
+                    color=colour, annotation_clip=False)
     ax.set_yticks(y)
-    ax.set_yticklabels([f"{r['dataset']}\n{r['exposed']} \u2212 {r['reference']}"
+    ax.set_yticklabels([f"{r['dataset']}\n{r['exposed']} vs {r['reference']}"
                         for r in results], fontsize=5.5)
     ax.invert_yaxis()
     ax.set_xlabel("Difference in detection probability")
     ax.set_title("Neither contrast excludes zero", fontsize=7)
+    _caption(ax, "Each line is the range of habitat differences the data support.\n"
+                 "A line touching the dashed zero mark means 'no difference' is\n"
+                 "still among the values consistent with the data.")
     for i, r in enumerate(results):
-        ax.annotate(f"{r['mean']:.4f}", (r["high"], i), fontsize=5, va="center",
-                    xytext=(4, 0), textcoords="offset points", annotation_clip=False)
+        ax.annotate(f"{r['mean']:.4f}", (r["mean"], i), fontsize=5.5, ha="center",
+                    va="top", xytext=(0, -7), textcoords="offset points",
+                    annotation_clip=False, fontweight="bold")
     ax.margins(y=0.35)
     sources["Figure1a_result"] = frame
 
@@ -188,6 +228,9 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     else:
         ax.axis("off")
     ax.set_title("Quality gates: neither deposit is admissible", fontsize=7)
+    _caption(ax, "Seven checks run before any model is fitted. One red cell is\n"
+                 "enough to stop the primary model: the estimates in panel a were\n"
+                 "produced only by overriding that stop.")
 
     # (c) which arms each deposit actually holds, against the target estimand
     ax = fig.add_subplot(gs[1, 0])
@@ -217,34 +260,55 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.axis("off")
     ax.set_ylabel("Libraries")
     ax.set_title("Which arms exist where", fontsize=7)
+    _caption(ax, "The question asks about settlement against wild. One deposit has\n"
+                 "wild but no settlement, the other settlement but no wild, so each\n"
+                 "answers a nearby question instead of the one posed.")
 
     # (d) how little survives
     ax = fig.add_subplot(gs[1, 1])
     _panel_label(ax, "d")
     drew = False
-    for i, s in enumerate(stores):
-        w = s.waterfall()
+    # Bars with the loss at each step called out: a line on a log axis made
+    # the single large drop look like the gentle slope of the rest.
+    width = 0.8 / max(len(stores), 1)
+    stages: list[str] = []
+    for i, s_ in enumerate(stores):
+        w = s_.waterfall()
         if w is None or not len(w):
             continue
-        ax.plot(range(len(w)), w["cells"], marker="o", markersize=3, linewidth=1.0,
-                label=_dataset_label(s),
-                color=(palette.get("settlement", "#B4503C") if i == 0
-                       else palette.get("wild", "#2F6B5E")))
-        ax.set_xticks(range(len(w)))
-        ax.set_xticklabels([str(x) for x in w["stage"]], rotation=32,
-                           ha="right", fontsize=4.5)
+        stages = [str(x) for x in w["stage"]]
+        cells = list(w["cells"])
+        colour = (palette.get("settlement", "#B4503C") if i == 0
+                  else palette.get("wild", "#2F6B5E"))
+        ax.bar(np.arange(len(cells)) + i * width, cells, width=width,
+               label=_dataset_label(s_), color=colour)
+        kept = cells[-1] / cells[0] if cells and cells[0] else float("nan")
+        ax.annotate(f"{kept:.0%} kept", (len(cells) - 1 + i * width, cells[-1]),
+                    fontsize=5, ha="center", va="bottom",
+                    xytext=(0, 3), textcoords="offset points", color=colour)
         sources[f"Figure1d_exclusions_{i}"] = w
         drew = True
     if drew:
+        ax.set_xticks(np.arange(len(stages)) + width * (len(stores) - 1) / 2)
+        ax.set_xticklabels(stages, rotation=32, ha="right", fontsize=4.5)
         ax.set_yscale("log")
         ax.legend(frameon=False, fontsize=5)
     else:
         ax.axis("off")
-    ax.set_ylabel("Assessable cells (log)")
+    ax.set_ylabel("Assessable cells (log scale)")
     ax.set_title("What survives to the model", fontsize=7)
+    _caption(ax, "Records are dropped at each step, mostly for having no habitat\n"
+                 "label. Nothing dropped here is counted as a negative: an untested\n"
+                 "library is missing, not a zero.")
 
-    fig.suptitle("Figure 1 \u00b7 The result", fontsize=9, y=0.98)
-    fig.text(0.5, 0.005,
+    crossing = sum(1 for r in results if r["low"] <= 0 <= r["high"])
+    fig.suptitle("Figure 1 \u00b7 The result", fontsize=9, y=0.975)
+    _takeaway(fig, (
+        f"{crossing} of {len(results)} deposits give a habitat difference whose "
+        "95% credible interval contains zero, and neither deposit passes the "
+        "quality gates that decide whether the comparison is admissible at all. "
+        "Neither holds both arms of the settlement-versus-wild question."))
+    fig.text(0.5, 0.022,
              "Both deposits are stopped by a critical quality gate; the posteriors "
              "shown were fitted under --despite-gates and are not released estimates.",
              ha="center", fontsize=5.5, style="italic", color="#555555")
@@ -274,7 +338,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                 "files": _save(fig, out_dir, "Figure2", style), "source_tables": {}}
 
     palette = style.get("palette", {})
-    gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.35)
+    gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
 
     # (a) geography
@@ -294,6 +358,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     ax.set_xlabel("Longitude")
     ax.set_ylabel("Latitude")
     ax.set_title("Sampling sites (point area = libraries)", fontsize=7)
+    _caption(ax, "Where the libraries came from. If one habitat sits entirely in one place,\nhabitat and place cannot be told apart. An empty panel means the deposit\npublished no usable coordinates.")
     ax.legend(frameon=False, fontsize=6, loc="best")
     sources["Figure2d_sites"] = geo
 
@@ -314,13 +379,26 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     ax.set_xticks(range(display.shape[1]))
     ax.set_xticklabels(display.columns, rotation=30, ha="right")
     ax.set_yticks(range(display.shape[0]))
-    ax.set_yticklabels(display.index, fontsize=5.5, style="italic")
+    # Species present at both poles are the ones the contrast can actually use.
+    # Marking them turns the caption's rule into something visible at a glance.
+    shared = [bool(overlap.loc[sp, exposed] > 0 and overlap.loc[sp, reference] > 0)
+              for sp in display.index]
+    ax.set_yticklabels(
+        [f"\u25cf {sp}" if ok else f"   {sp}" for sp, ok in zip(display.index, shared)],
+        fontsize=5.5, style="italic")
+    for label, ok in zip(ax.get_yticklabels(), shared):
+        label.set_color(palette.get("accent", "#3B6EA5") if ok else "#8A8A8A")
+    n_shared = sum(shared)
+    ax.text(1.0, 1.04, f"{n_shared} species at both poles", transform=ax.transAxes,
+            ha="right", va="bottom", fontsize=5.5,
+            color=palette.get("accent", "#3B6EA5"))
     for i in range(display.shape[0]):
         for j in range(display.shape[1]):
             v = int(display.iat[i, j])
             ax.text(j, i, str(v), ha="center", va="center", fontsize=5,
                     color="white" if v > display.to_numpy().max() * 0.55 else "black")
     ax.set_title("Libraries per host species and habitat", fontsize=7)
+    _caption(ax, "The panel that decides whether this is a fair comparison. A species with\nlibraries in both columns (marked) can be compared across habitats; one\nfound in a single column contributes only a between-species difference.")
     sources["Figure2b_overlap"] = overlap.reset_index()
 
     # (c) sequencing effort
@@ -350,6 +428,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.set_xticklabels(labels)
     ax.set_ylabel("log₁₀ effective depth (reads)")
     ax.set_title("Sequencing effort by habitat", fontsize=7)
+    _caption(ax, "Deeper sequencing finds more viruses regardless of habitat. If the arm with\nmore detections is also the shallower one, depth is working against the\nresult rather than producing it.")
     sources["Figure2c_depth"] = depth[["library_id", "habitat", "tissue_group",
                                        "effective_depth", "log10_effective_depth"]]
 
@@ -365,10 +444,16 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     for i, (cells, libs_n) in enumerate(zip(wf["cells"], wf["libraries"])):
         ax.text(cells, i, f" {int(cells):,} ({int(libs_n)} lib.)", va="center", fontsize=5.5)
     ax.set_title("From source records to modelled cells", fontsize=7)
+    _caption(ax, "Every row the deposit published, and what remains after each requirement.\nDropped rows are treated as unknown, never as absences.")
     sources["Figure2a_exposure"] = wf
 
     n_cells = len(frame) if frame is not None else None
-    fig.suptitle("Figure 2 · Is the comparison admissible?", fontsize=9, y=0.98)
+    fig.suptitle("Figure 2 \u00b7 Is the comparison admissible?", fontsize=9, y=0.975)
+    _takeaway(fig, (
+        "Whether a habitat contrast can be estimated is settled by the sampling "
+        "design, before any model is fitted: enough libraries at both poles, and "
+        "the same host species on both sides. Where those fail, no amount of "
+        "modelling recovers the comparison."))
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
 
@@ -402,7 +487,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 
     palette = style.get("palette", {})
     exposed, reference = store.contrast_levels()
-    gs = GridSpec(2, 2, figure=fig, hspace=0.5, wspace=0.55)
+    gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
 
     # (a) raw rates
@@ -423,6 +508,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     ax.set_xticklabels([exposed, reference])
     ax.set_ylabel("Per-library detection rate")
     ax.set_title("Unadjusted detections", fontsize=7)
+    _caption(ax, "What the raw data look like before any adjustment. Differences here mix the\nhabitat effect with whatever else differed between the two groups.")
     sources["Figure3a_raw"] = raw
 
     # (b) standardized predictions
@@ -438,6 +524,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     ax.set_ylabel("Posterior density")
     ax.legend(frameon=False, fontsize=6)
     ax.set_title("Standardized to a common sampling design", fontsize=7)
+    _caption(ax, "The same two groups asked again for one shared population at a new site and\na new batch. Overlap between the two curves is the uncertainty that panel c\nreports as an interval.")
     sources["Figure3b_standardized"] = draws
 
     # (c) contrast overall and by family
@@ -497,10 +584,18 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                 fontsize=7, color="#B4503C")
     ax.set_xlabel("ELPD (PSIS-LOO), higher is better")
     ax.set_title("Does the structure earn its place?", fontsize=7)
+    _caption(ax, "Each rung adds structure to the model. A rung that moves the\n"
+                 "score right predicts held-out data better. If site alone moved it\n"
+                 "as far as habitat, the signal would be geography, not habitat.")
 
-    fig.suptitle("Figure 3 · How the estimate is built",
+    _takeaway(fig, (
+        "Raw detection rates are confounded by which species, tissues and sites "
+        "were sampled. Standardization re-asks the question for one common "
+        "population, and the model ladder shows whether habitat earns its place "
+        "once geography is already accounted for."))
+    fig.suptitle("Figure 3 \u00b7 How the estimate is built",
                  fontsize=9, y=0.98)
-    fig.text(0.5, 0.005,
+    fig.text(0.5, 0.022,
              "Observational association standardized to a common sampling distribution; "
              "not a causal effect of urbanization.",
              ha="center", fontsize=5.5, style="italic", color="#555555")
@@ -539,7 +634,7 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     exposed, reference = store.contrast_levels()
     accent = palette.get("accent", "#3B6EA5")
     fig = _new_figure(style)
-    gs = GridSpec(2, 2, figure=fig, hspace=0.55, wspace=0.5)
+    gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {"Figure4a_sensitivity": sensitivity}
 
     ok_rows = sensitivity[sensitivity["status"] == "ok"].copy()
@@ -565,6 +660,8 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.invert_yaxis()
         ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
         ax.set_title(title, fontsize=7)
+        _caption(ax, "If the restricted estimate sits near the unrestricted one,\n"
+                     "this explanation does not account for the result.")
         if len(entries) == 2:
             sources[table_key] = pd.DataFrame(
                 entries, columns=["variant", "mean", "low", "high"])
@@ -590,6 +687,7 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.axis("off")
     ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
     ax.set_title("Every variant that could be fitted", fontsize=7)
+    _caption(ax, "Each row changes one assumption: how sceptical the prior is, or which rows\nthe model may use. Rows that stay close to one another mean the answer does\nnot hinge on that assumption.")
 
     # (b) and (c): the two restrictions that matter most
     ax = fig.add_subplot(gs[0, 1])
@@ -621,7 +719,12 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             "panels above are not read as covering them.",
             fontsize=5, va="top", style="italic", color="#555555")
 
-    fig.suptitle("Figure 4 \u00b7 What could explain it away?", fontsize=9, y=0.98)
+    fig.suptitle("Figure 4 \u00b7 What could explain it away?", fontsize=9, y=0.975)
+    _takeaway(fig, (
+        "Each row re-fits the same contrast with one rival explanation removed. "
+        "An estimate that moves little is not explained by the thing that was "
+        "removed; an estimate that cannot be fitted at all is named in panel d "
+        "rather than left out."))
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
 
@@ -649,7 +752,7 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                 "files": _save(fig, out_dir, "Figure6", style), "source_tables": {}}
 
     palette = style.get("palette", {})
-    gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.4)
+    gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
 
     # (a) host-virus bipartite structure
@@ -769,7 +872,7 @@ def figure7(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                 "files": _save(fig, out_dir, "Figure7", style), "source_tables": {}}
 
     palette = style.get("palette", {})
-    gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.35)
+    gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {"Figure7a_tree": lineages}
 
     ax = fig.add_subplot(gs[0, 0])
@@ -865,7 +968,7 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                 "files": _save(fig, out_dir, "Figure5", style), "source_tables": {}}
 
     palette = style.get("palette", {})
-    gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.35)
+    gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
 
     # (a) convergence against the gates. The ladder moved to Figure 3d; what
@@ -902,6 +1005,9 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.text(0.5, 0.5, "No convergence reports", ha="center", va="center",
                 fontsize=7, color="#B4503C")
     ax.set_title("Did the sampler converge?", fontsize=7)
+    _caption(ax, "Bars are effective sample size; the dashed line is the floor.\n"
+                 "Red marks a model that failed a convergence check, usually\n"
+                 "R-hat, whose value is printed beside each model's name.")
 
     ax = fig.add_subplot(gs[0, 1])
     _panel_label(ax, "b")
@@ -921,6 +1027,7 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.text(0.5, 0.5, "Calibration not generated", ha="center", va="center",
                 fontsize=7, color="#B4503C")
     ax.set_title("Held-out calibration", fontsize=7)
+    _caption(ax, "Points on the dashed line mean the stated probabilities are honest: among\ncells it called 5% likely, about 5% were detections. Computed on sites the\nmodel never saw.")
 
     ax = fig.add_subplot(gs[1, 0])
     _panel_label(ax, "c")
@@ -933,6 +1040,7 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.set_ylabel("Count")
         sources["Figure5c_ppc"] = pd.DataFrame({"replicate_detection_rate": rep})
     ax.set_title("Posterior predictive check", fontsize=7)
+    _caption(ax, "Replicates simulated from the fitted model against the observed value in\nred. This only shows the model can reproduce data it was fitted to, which\nis the weakest of the checks here.")
 
     ax = fig.add_subplot(gs[1, 1])
     _panel_label(ax, "d")
@@ -944,9 +1052,15 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     ax.set_xlabel("Brier score (lower is better)")
     ax.set_ylabel("Mean log predictive density")
     ax.set_title("Held-out site folds", fontsize=7)
+    _caption(ax, "Each point is one round with a group of sites withheld. Points clustered\ntogether mean performance does not depend on which sites were held out.")
     sources["Figure5d_heldout"] = folds
 
-    fig.suptitle("Figure 5 · Is the model itself trustworthy?", fontsize=9, y=0.98)
+    fig.suptitle("Figure 5 \u00b7 Is the model itself trustworthy?", fontsize=9, y=0.975)
+    _takeaway(fig, (
+        "Two separate questions: did the sampler explore the posterior properly, "
+        "and does the fitted model predict data it has not seen? A model can pass "
+        "the second and still fail the first, and an estimate from a sampler that "
+        "has not converged is not an estimate."))
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
     return {"figure": "Figure5", "status": "ok",

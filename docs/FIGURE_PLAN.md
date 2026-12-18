@@ -129,6 +129,19 @@ are at GSA `CRA027291`). Emitted as an explicit placeholder.
   receives that second store. Rendering one column would have looked like a
   one-deposit study.
 
+## The explainer layer
+
+Every figure carries a **takeaway band** under its title: one or two sentences
+saying what the panels add up to, computed from the figure's own numbers where
+it can be (Figure 1 counts how many deposits have an interval containing
+zero). Every panel carries a **caption** underneath saying what it means in
+words a reader who does not know this pipeline can follow -- what a line
+touching zero implies, why dropped rows are not absences, what a rung of the
+model ladder buys.
+
+The rule for both: state the reading, not the mechanics. The axis labels
+already say what is plotted.
+
 ## Status
 
 Built and verified on both deposits. Figures 1-6 generate; Figure 7 emits as
