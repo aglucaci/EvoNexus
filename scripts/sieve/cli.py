@@ -468,6 +468,29 @@ def cmd_fetch(args) -> int:
     return 2 if report.status == "unverified" else 0
 
 
+def cmd_analyze(args) -> int:
+    """Build, gate, frame and fit one dataset in a single run."""
+    from sieve.analyze import AnalyzeError, report_lines, run_analysis
+
+    try:
+        result = run_analysis(
+            dataset=args.dataset, out_dir=args.out_dir,
+            deposit_dir=args.deposit_dir, models=args.models,
+            resolution=args.resolution, draws=args.draws, tune=args.tune,
+            chains=args.chains, cores=args.cores, seed=args.seed,
+            engine=args.engine, despite_gates=args.despite_gates,
+        )
+    except AnalyzeError as exc:
+        print(f"[sieve] {exc}")
+        return 1
+
+    for line in report_lines(result):
+        print(line)
+    # 2, not 1: the run did what it was asked and the data did not clear the
+    # gates. That is a finding, not a failure of the command.
+    return 0 if result["primary_model_allowed"] else 2
+
+
 def cmd_engines(args: argparse.Namespace) -> int:
     from sieve.bayesian.fit import available_engines
     from sieve.core.run_record import record_environment
@@ -721,6 +744,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true",
                    help="refuse every network call")
     p.set_defaults(func=cmd_fetch)
+
+    p = sub.add_parser("analyze",
+                       help="build, gate, frame and fit one dataset in a "
+                            "single run")
+    p.add_argument("--dataset", required=True,
+                   help="dataset id; must have a declared contrast and a "
+                        "registered builder")
+    p.add_argument("--out-dir", default=None,
+                   help="output root; defaults to results/<dataset>")
+    p.add_argument("--deposit-dir", default=None,
+                   help="deposit directory; defaults to data/external/<dataset>")
+    p.add_argument("--models", nargs="*", default=None)
+    p.add_argument("--resolution", choices=["lineage", "family", "strict"],
+                   default="lineage")
+    p.add_argument("--draws", type=int, default=None)
+    p.add_argument("--tune", type=int, default=None)
+    p.add_argument("--chains", type=int, default=None)
+    p.add_argument("--cores", type=int, default=None)
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--engine", choices=["auto", "pymc_nuts", "polya_gamma_gibbs"],
+                   default="auto")
+    p.add_argument("--despite-gates", action="store_true",
+                   help="fit even though a critical QC gate failed; the "
+                        "result is labelled and the gate is unchanged")
+    p.set_defaults(func=cmd_analyze)
 
     p = sub.add_parser("engines", help="report the available samplers and environment")
     p.set_defaults(func=cmd_engines)

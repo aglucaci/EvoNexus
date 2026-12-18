@@ -25,6 +25,7 @@ import pandas as pd
 
 from sieve.bayesian.diagnostics import hdi
 from sieve.bayesian.predict import PosteriorPredictor, expit
+from sieve.quantify.matrix import contrast_levels
 
 ESTIMAND_CAVEAT = (
     "Observational association standardized to a common sampling distribution. "
@@ -34,32 +35,6 @@ ESTIMAND_CAVEAT = (
 _PROFILE_COLUMNS = (
     "host_species", "tissue_group", "log_depth_z", "log_pool_size_z", "time_z",
 )
-
-
-def contrast_levels(frame: pd.DataFrame) -> tuple[str, str]:
-    """The habitat level at each pole of this frame, read off the frame.
-
-    `U` is the coded contrast: 1 is the exposed pole, 0 the reference. Which
-    habitat names those correspond to varies by dataset — settlement vs
-    greenspace for Wuhan/Shenzhen, agricultural vs wild for the game-animal
-    deposit — so they are read from the data rather than assumed. Labelling a
-    settlement-vs-greenspace result "wild" would misname the estimand on the
-    one table a reader looks at.
-    """
-    fallback = ("exposed", "reference")
-    if frame.empty or "habitat" not in frame.columns or "U" not in frame.columns:
-        return fallback
-    names = []
-    for code in (1.0, 0.0):
-        levels = sorted(set(frame.loc[frame["U"] == code, "habitat"].dropna().astype(str)))
-        names.append(levels[0] if len(levels) == 1 else None)
-    exposed, reference = names
-    if exposed is None or reference is None or exposed == reference:
-        # A pole holding several habitat levels is a legitimate configuration
-        # (require_known_habitat=False lumps everything else into reference),
-        # and it has no single name.
-        return fallback
-    return exposed, reference
 
 
 def reference_population(

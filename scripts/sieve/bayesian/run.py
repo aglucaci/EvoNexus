@@ -253,9 +253,11 @@ def run_bayesian(
             },
             out / "habitat_contrast_metadata.json",
         )
+        # The row already names the two poles; re-stating them here is how
+        # the default pair kept appearing beside numbers from another one.
         row = contrast["table"].iloc[2]
         record.note(
-            f"standardized difference (settlement - wild): "
+            f"{row['quantity']}: "
             f"{row['mean']:.4f} [{row['hdi_95_low']:.4f}, {row['hdi_95_high']:.4f}] — "
             f"{ESTIMAND_CAVEAT}"
         )

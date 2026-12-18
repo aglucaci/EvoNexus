@@ -6,6 +6,42 @@ All notable changes to Sieve are recorded here. The format follows
 
 ## [Unreleased]
 
+### One command, and the restriction that never ran
+
+`sieve analyze --dataset <id>` runs build, QC, matrix and the fit under one
+output root, resolving the contrast once instead of repeating `--dataset`
+three times across four invocations. A failed critical gate skips the fit and
+exits 2; `--despite-gates` fits anyway, labelled, with the gate unchanged.
+
+Running it surfaced two silent no-ops, both of which had been reporting
+results that were not what their labels claimed:
+
+- `_restrict_overlap_only` required the literal columns `settlement` and
+  `wild` and returned an **empty frame** for any other pair. An empty frame is
+  reported as `not_estimable`, so the one sensitivity analysis that asks
+  whether the contrast rests on a within-species comparison answered "cannot
+  tell" for both real deposits — each of which does have host species at both
+  poles. It now reads the poles off the frame. Xiang's overlap-only estimate
+  is 0.0575 [-0.0021, 0.1163] over 684 cells, against 0.0600 unrestricted:
+  the restriction moves it little, and widens it across zero.
+- `_restrict_no_pools` silently returned the **unrestricted** frame whenever
+  the host table was absent, which it always was when `sieve bayesian` was
+  invoked without `--processed-dir`. It therefore reported a passing
+  pooling-free sensitivity over all 703 Xiang cells that had never been
+  restricted. `analyze` passes the tables, and the honest answer for Xiang is
+  `not_estimable`: all 68 of its libraries are pools.
+
+`contrast_levels` moved from `sieve.bayesian.contrast` to
+`sieve.quantify.matrix`, beside the code that assigns `U`, so the restrictions
+can use it without the Bayesian layer.
+
+One more mislabelled pole: the sampler's console note was formatted as
+`standardized difference (settlement - wild)` regardless of the pair fitted.
+It now prints the row's own label. That is the sixth such site; the pattern
+throughout was correct arithmetic under a hard-coded name.
+
+## [Unreleased]
+
 ### Added
 - **Per-dataset habitat contrasts, and the first real-data runs.** The
   shipped estimand is settlement versus wild and neither built deposit can

@@ -232,3 +232,46 @@ def test_connectivity_defaults_its_habitats_to_the_frames_poles():
     from sieve.connectivity.compute import run_connectivity
 
     assert inspect.signature(run_connectivity).parameters["habitats"].default is None
+
+
+def test_overlap_only_restriction_uses_the_frames_own_poles():
+    """It required literal settlement/wild columns and emptied everything else.
+
+    An empty frame is reported as "not estimable", so the sensitivity analysis
+    that asks whether the contrast rests on a within-species comparison
+    silently answered "cannot tell" for both real deposits — each of which
+    does have host species at both poles.
+    """
+    import pandas as pd
+
+    from sieve.quantify.matrix import apply_restriction
+
+    frame = pd.DataFrame({
+        "library_id": ["a", "b", "c", "d"],
+        "habitat": ["settlement", "greenspace", "settlement", "greenspace"],
+        "U": [1.0, 0.0, 1.0, 0.0],
+        "host_species": ["Rattus norvegicus", "Rattus norvegicus",
+                         "Rattus tanezumi", "Mus musculus"],
+        "y": [1, 0, 0, 0],
+        "virus_unit": ["v1", "v1", "v1", "v1"],
+    })
+    kept = apply_restriction(frame, "overlap_only")
+    assert not kept.empty
+    # Only R. norvegicus is at both poles; the other two sit at one each.
+    assert set(kept["host_species"]) == {"Rattus norvegicus"}
+
+
+def test_overlap_only_still_empties_a_frame_with_no_shared_species():
+    import pandas as pd
+
+    from sieve.quantify.matrix import apply_restriction
+
+    frame = pd.DataFrame({
+        "library_id": ["a", "b"],
+        "habitat": ["settlement", "greenspace"],
+        "U": [1.0, 0.0],
+        "host_species": ["Rattus norvegicus", "Mus musculus"],
+        "y": [1, 0],
+        "virus_unit": ["v1", "v1"],
+    })
+    assert apply_restriction(frame, "overlap_only").empty

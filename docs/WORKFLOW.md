@@ -188,6 +188,35 @@ how the empty contrast happens. The declared `rationale` is copied into the
 run record and the QC report, so a result always travels with the reason its
 estimand was chosen.
 
+One command runs the whole chain:
+
+```bash
+sieve analyze --dataset he2022_game_animals
+```
+
+That builds, gates, frames and fits under `results/<dataset>/`, resolving the
+contrast once and passing it to every stage. Swap the id for
+`wuhan_shenzhen_megacities` to run the other deposit. If the deposit is not on
+disk yet it says so and names the fetch command.
+
+**A failed critical gate stops the fit.** That is the pipeline's own rule —
+`on_critical_failure.stop_primary_model` — not something the wrapper invents,
+and neither built deposit currently passes it. The command exits 2, which
+means "it ran, and the data did not clear the gates"; exit 1 is reserved for a
+run that could not start. To fit anyway, say so:
+
+```bash
+sieve analyze --dataset he2022_game_animals --despite-gates --cores 1
+```
+
+The posterior is then written with the QC verdict beside it and the report
+prints `QC STOP`. Nothing about the gate changes.
+
+### The stages separately
+
+The four stages remain available on their own, which is what you want when
+re-running one of them against an existing build:
+
 ```bash
 sieve fetch --only he2022_game_animals
 ```

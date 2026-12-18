@@ -32,6 +32,32 @@ def _standardize(values: pd.Series) -> tuple[pd.Series, float, float]:
 DEFAULT_HABITAT_CONTRAST = ("settlement", "wild")
 
 
+def contrast_levels(frame: pd.DataFrame) -> tuple[str, str]:
+    """The habitat level at each pole of this frame, read off the frame.
+
+    `U` is the coded contrast: 1 is the exposed pole, 0 the reference. Which
+    habitat names those correspond to varies by dataset — settlement vs
+    greenspace for Wuhan/Shenzhen, agricultural vs wild for the game-animal
+    deposit — so they are read from the data rather than assumed. Labelling a
+    settlement-vs-greenspace result "wild" would misname the estimand on the
+    one table a reader looks at.
+    """
+    fallback = ("exposed", "reference")
+    if frame.empty or "habitat" not in frame.columns or "U" not in frame.columns:
+        return fallback
+    names = []
+    for code in (1.0, 0.0):
+        levels = sorted(set(frame.loc[frame["U"] == code, "habitat"].dropna().astype(str)))
+        names.append(levels[0] if len(levels) == 1 else None)
+    exposed, reference = names
+    if exposed is None or reference is None or exposed == reference:
+        # A pole holding several habitat levels is a legitimate configuration
+        # (require_known_habitat=False lumps everything else into reference),
+        # and it has no single name.
+        return fallback
+    return exposed, reference
+
+
 def dataset_contrast(
     filters: dict[str, Any],
     dataset: str,
@@ -344,10 +370,20 @@ def build_analysis_frame(
 # sensitivity restrictions
 # ---------------------------------------------------------------------------
 def _restrict_overlap_only(frame: pd.DataFrame) -> pd.DataFrame:
+    """Keep only host species observed at both poles of this frame's contrast.
+
+    The poles are read off the frame. Requiring the literal levels
+    ``settlement`` and ``wild`` emptied the frame for every dataset using any
+    other pair, and an empty frame is reported as "not estimable" — so the one
+    sensitivity analysis that asks whether the contrast rests on a
+    within-species comparison silently answered "cannot tell" for both real
+    deposits, each of which does have species at both poles.
+    """
+    exposed, reference = contrast_levels(frame)
     table = pd.crosstab(frame["host_species"], frame["habitat"])
-    if not {"settlement", "wild"}.issubset(table.columns):
+    if not {exposed, reference}.issubset(table.columns):
         return frame.iloc[0:0]
-    keep = table.index[(table["settlement"] > 0) & (table["wild"] > 0)]
+    keep = table.index[(table[exposed] > 0) & (table[reference] > 0)]
     return frame[frame["host_species"].isin(keep)]
 
 
