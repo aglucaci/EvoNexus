@@ -75,6 +75,17 @@ _TIER1_UNITS = {"library", "animal"}
 #: hierarchical model over lineages.
 MIN_LINEAGES_FOR_LINEAGE_MODEL = 5
 
+#: What a source's assayed panel consists of. `lineages` counts the eligible
+#: VIRAL lineages; this says what was assayed to produce that count, which a
+#: bare number cannot. `mixed` means viruses were assayed alongside bacteria
+#: or parasites and `lineages` counts only the viral ones — record the full
+#: panel size in `assayed_taxa` so the difference stays visible.
+LINEAGE_TYPES = ("viral", "mixed", "non_viral", "none")
+
+#: Panels that cannot contribute to a likelihood over viral lineages, whatever
+#: their size.
+_NON_VIRAL_PANELS = {"non_viral", "none"}
+
 #: How many host species must appear in both arms to pass the overlap gate.
 MIN_SHARED_HOST_SPECIES = 1
 
@@ -278,26 +289,67 @@ def check_depth(spec: dict[str, Any]) -> CriterionResult:
 
 
 def check_lineage_breadth(spec: dict[str, Any]) -> CriterionResult:
-    """Are there enough viral lineages for a lineage-level model?"""
-    lineages = (spec.get("assessment") or {}).get("lineages")
+    """Are there enough viral lineages for a lineage-level model?
+
+    Two separate questions, and the second is easy to miss. `lineages` counts
+    the ELIGIBLE VIRAL lineages, not the assayed taxa, and `lineage_type` says
+    what the panel assayed. A bare count cannot distinguish a virome study
+    from a bacterial PCR panel, so without the type a study screening 884
+    animals against eight genera of bacteria and apicomplexa reads as eight
+    lineages and sails through. Sieve's likelihood is over mammal-associated
+    viral families (config/viral_filters.yaml); nothing else can enter it.
+    """
+    assessment = spec.get("assessment") or {}
+    kind = assessment.get("lineage_type")
+    lineages = assessment.get("lineages")
+
+    if kind is not None and kind not in LINEAGE_TYPES:
+        return CriterionResult("lineage breadth", "unknown",
+                               f"`{kind}` is not one of {list(LINEAGE_TYPES)}.",
+                               blocking_for_tier1=False,
+                               missing_field="lineage_type")
+    if kind in _NON_VIRAL_PANELS:
+        detail = {
+            "non_viral": "The assayed panel contains no viruses, so no cell "
+                         "can enter a likelihood defined over viral lineages.",
+            "none": "No lineages are assayed at all.",
+        }[kind]
+        return CriterionResult("lineage breadth", "fail", detail,
+                               blocking_for_tier1=False)
+
     if lineages is None:
         return _unknown("lineage breadth", "lineages",
                         "The number of viral lineages is not recorded.",
                         blocking=False)
+
     lineages = int(lineages)
-    if lineages >= MIN_LINEAGES_FOR_LINEAGE_MODEL:
-        return CriterionResult("lineage breadth", "pass",
-                               f"{lineages} viral lineages.",
-                               blocking_for_tier1=False)
-    return CriterionResult(
-        "lineage breadth", "fail",
-        f"Only {lineages} lineage(s). That supports a prevalence comparison, "
-        "not a hierarchical model over lineages.",
-        # Non-blocking, so that this criterion does not by itself decide a
-        # tier. Placement still refuses tier 1 over a definite failure here;
-        # see `_place`.
-        blocking_for_tier1=False,
-    )
+    if lineages < MIN_LINEAGES_FOR_LINEAGE_MODEL:
+        # Decided by the count alone: too few is too few whatever they are,
+        # so this needs no type and reports the same way it always has.
+        return CriterionResult(
+            "lineage breadth", "fail",
+            f"Only {lineages} lineage(s). That supports a prevalence "
+            "comparison, not a hierarchical model over lineages.",
+            blocking_for_tier1=False,
+        )
+    if kind is None:
+        # The type only decides anything once the count would otherwise pass,
+        # and that is exactly where the ambiguity bites: 40 lineages of what?
+        return _unknown(
+            "lineage breadth", "lineage_type",
+            f"{lineages} lineage(s) recorded, but not whether the panel is "
+            "viral. A count alone cannot tell a virome from a PCR panel.",
+            blocking=False)
+
+    assayed = assessment.get("assayed_taxa")
+    suffix = (f" ({assayed} taxa assayed, of which {lineages} viral)"
+              if kind == "mixed" and assayed else "")
+    # Non-blocking throughout: this criterion does not by itself decide a
+    # tier. Placement refuses tier 1 over a definite failure here; see
+    # `_place`.
+    return CriterionResult("lineage breadth", "pass",
+                           f"{lineages} viral lineages{suffix}.",
+                           blocking_for_tier1=False)
 
 
 def check_retrieved(spec: dict[str, Any]) -> CriterionResult:

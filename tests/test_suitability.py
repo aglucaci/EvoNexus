@@ -8,10 +8,13 @@ tier rather than a generic rejection.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 import yaml
 
 from sieve.acquire.suitability import (
+    LINEAGE_TYPES,
     MIN_LINEAGES_FOR_LINEAGE_MODEL,
     SuitabilityError,
     assess_candidate,
@@ -39,6 +42,7 @@ def _spec(**assessment):
         host_overlap_species=3,
         depth_source="published_column",
         lineages=40,
+        lineage_type="viral",
     )
     base.update(assessment)
     return {"status": "verified_suitable", "title": "T", "assessment": base}
@@ -372,3 +376,91 @@ def test_a_tier1_rationale_does_not_claim_more_than_was_checked():
     assert assessed.tier == "tier1_primary"
     assert "explicitly" not in assessed.rationale
     assert "lineage breadth" in assessed.rationale
+
+
+# ---------------------------------------------------------------------------
+# What the panel assayed, not just how much of it
+# ---------------------------------------------------------------------------
+
+
+def test_a_non_viral_panel_fails_however_many_taxa_it_assayed():
+    """Eight bacterial genera are not eight lineages.
+
+    Sieve's likelihood is over mammal-associated viral families. A panel that
+    assays none of them contributes no cell, so the count is irrelevant and
+    must not be allowed to clear the breadth threshold on its own.
+    """
+    result = check_lineage_breadth(
+        _spec(lineages=40, lineage_type="non_viral", assayed_taxa=40)
+    )
+    assert result.verdict == "fail"
+    assert "no viruses" in result.detail
+
+
+def test_an_empty_panel_fails_with_its_own_reason():
+    result = check_lineage_breadth(_spec(lineages=0, lineage_type="none"))
+    assert result.verdict == "fail"
+    assert "assayed at all" in result.detail
+
+
+def test_a_mixed_panel_counts_only_its_viral_lineages():
+    """Xin et al.: 77 assayed taxa, of which 42 are viral."""
+    result = check_lineage_breadth(
+        _spec(lineages=42, lineage_type="mixed", assayed_taxa=77)
+    )
+    assert result.verdict == "pass"
+    assert "42 viral lineages" in result.detail
+    assert "77 taxa assayed" in result.detail
+
+
+def test_a_count_without_a_type_is_unknown_not_a_pass():
+    """The ambiguity the field exists to remove: 8 lineages of what?"""
+    spec = _spec(lineages=40)
+    del spec["assessment"]["lineage_type"]
+    result = check_lineage_breadth(spec)
+    assert result.verdict == "unknown"
+    assert result.missing_field == "lineage_type"
+
+
+def test_an_unrecognised_lineage_type_is_not_read_as_viral():
+    result = check_lineage_breadth(_spec(lineages=40, lineage_type="virus-ish"))
+    assert result.verdict == "unknown"
+    assert result.missing_field == "lineage_type"
+
+
+def test_a_non_viral_panel_cannot_reach_tier1_even_when_all_else_passes():
+    """kenya_laikipia_landuse: 884 animals, explicit denominators, paired
+    habitat arms, 12 host species across arms — and no viruses."""
+    assessed = assess_candidate(
+        "kenya", _spec(lineages=0, lineage_type="non_viral", assayed_taxa=8)
+    )
+    assert assessed.tier == "unusable"
+    assert "lineage breadth" in assessed.rationale
+
+
+def test_every_registry_entry_declares_what_its_panel_assayed():
+    """`lineages` without `lineage_type` is the defect this field closes, so
+    no entry may carry one without the other."""
+    registry = yaml.safe_load(
+        Path("config/screening_candidates.yaml").read_text(encoding="utf-8")
+    )
+    missing = []
+    for key, spec in (registry["candidates"] or {}).items():
+        assessment = spec.get("assessment") or {}
+        if "lineage_type" not in assessment:
+            missing.append(key)
+            continue
+        if assessment["lineage_type"] not in LINEAGE_TYPES:
+            missing.append(f"{key} (bad value {assessment['lineage_type']!r})")
+        # A mixed or non-viral panel must say how big it really was, or the
+        # gap between assayed and modellable disappears into `lineages`.
+        # Only where the deposit was actually opened: an entry read from an
+        # abstract cannot be asked for a panel size nobody has counted, and
+        # demanding one would invite a guess.
+        retrieved = spec.get("status") in {
+            "verified_suitable", "verified_unsuitable", "suitable_after_repair",
+        }
+        if retrieved and assessment["lineage_type"] in {"mixed", "non_viral"} \
+                and not assessment.get("assayed_taxa"):
+            missing.append(f"{key} (no assayed_taxa)")
+    assert not missing, f"entries with an unusable lineage_type: {missing}"

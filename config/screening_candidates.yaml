@@ -26,6 +26,25 @@
 # A `blocked` entry is not a dead end. The file can be downloaded by hand into
 # the scan directory, and `sieve screen <path>` will assess it exactly as the
 # scan would have. Bot-detection pages are never worked around.
+#
+# Lineage fields, in the `assessment:` block. These three are easy to get
+# wrong together, so read them as a set:
+#
+#   lineages       the number of VIRAL lineages, and nothing else. Sieve's
+#                  likelihood is defined over mammal-associated viral families
+#                  (config/viral_filters.yaml); a bacterial genus or a
+#                  protozoan is not a lineage for this purpose, however
+#                  rigorously it was assayed.
+#   lineage_type   viral | mixed | non_viral | none — what the panel assayed.
+#                  Required. A count on its own cannot tell a virome study
+#                  from a PCR panel for bacteria, and the two were being
+#                  recorded identically: a study screening 884 animals against
+#                  eight genera of bacteria and apicomplexa read as "eight
+#                  lineages" and was placed in tier 1.
+#   assayed_taxa   the full panel size when `lineage_type` is `mixed` or
+#                  `non_viral`, so the gap between what was assayed and what
+#                  this project can model stays visible instead of being
+#                  silently absorbed into `lineages`.
 
 schema_version: 1
 
@@ -57,8 +76,17 @@ candidates:
       habitat_arms: []
       host_overlap_species: 0
       depth_source: published_column
-      lineages: 77
-      evidence: Measured from Supplementary Tables 2 and 4, 2026-12-17.
+      lineages: 42
+      lineage_type: mixed
+      assayed_taxa: 77
+      evidence: >-
+        Measured from Supplementary Tables 2 and 4, 2026-12-17. The lineage
+        count was corrected from 77 to 42 on 2026-12-18 against Table 4's own
+        `Type` column, which splits the 77 rows into 30 Eukaryote, 29 RNA
+        Virus, 13 DNA Virus and 5 Bacteria. The earlier 77 counted every
+        assayed taxon, so it nearly doubled the viral panel this project can
+        model. Of the 42 viral rows, 41 fall in a family listed in
+        viral_filters.yaml; the exception is a single Anelloviridae lineage.
       habitat_recoverable: true
       habitat_recoverable_evidence: >-
         The authors analysed habitat type as a variable and report
@@ -122,6 +150,7 @@ candidates:
       host_overlap_species: 2
       depth_source: published_column
       lineages: 35
+      lineage_type: viral
       evidence: Measured from the figshare deposit after the documented repair.
     sample_size: >-
       1,072 animals in 68 pooled libraries, median pool 17. Counted from the deposit.
@@ -271,6 +300,7 @@ candidates:
       host_overlap_species: 7
       depth_source: sra_runinfo
       lineages: 102
+      lineage_type: viral
       evidence: Measured from Tables S1 and S2; depth joined from PRJNA793740
         and PRJNA795267.
       host_overlap_note: >-
@@ -354,6 +384,7 @@ candidates:
       habitat_arms: []
       depth_source: none
       lineages: 0
+      lineage_type: none
       evidence: No processed table published.
     title: "Rattus norvegicus and R. tanezumi as hub hosts on Hainan Island"
     pmcid: PMC13649783
@@ -377,6 +408,7 @@ candidates:
       host_overlap_species: 0
       depth_source: published_column
       lineages: 12
+      lineage_type: viral
       evidence: All 13 supplementary tables screened; a row is a location x species
         group.
     sample_size: >-
@@ -432,6 +464,7 @@ candidates:
       - agricultural
       depth_source: none
       lineages: 0
+      lineage_type: none
       evidence: Seven supplementary sheets retrieved; every one is annotation.
     title: "Virome characterization of field-collected rodents in a suburban city"
     citation: "npj Biofilms Microbiomes (2025) s41522-025-00740-8"
@@ -464,6 +497,7 @@ candidates:
       - settlement
       depth_source: not_applicable
       lineages: 29
+      lineage_type: viral
       evidence: 145 country-study-virus rows tabulated from six in-body tables.
     sample_size: >-
       70 studies, tabulated as 145 country-study-virus rows; 40 of those report zero positives out of a stated denominator. Counted from the six in-body tables.
@@ -508,6 +542,7 @@ candidates:
       - settlement
       depth_source: not_applicable
       lineages: 2
+      lineage_type: mixed
       evidence: From the abstract; tables not retrieved.
     sample_size: >-
       288 rats against a multi-pathogen panel. From the abstract; not retrieved.
@@ -547,6 +582,7 @@ candidates:
       host_overlap_species: 0
       depth_source: none
       lineages: 0
+      lineage_type: none
       evidence: Two habitats, but no host species in both; fails G5.
     title: "Kane et al. 2024, Yunnan small mammals"
     urban_arm: true
@@ -566,8 +602,16 @@ candidates:
       habitat_arms:
       - settlement
       depth_source: none
-      lineages: 3
-      evidence: A genuine tested-and-absent PCR panel, but one habitat.
+      lineages: 0
+      lineage_type: non_viral
+      assayed_taxa: 20
+      evidence: >-
+        A genuine tested-and-absent PCR panel, but one habitat. The lineage
+        count was corrected from 3 to 0 on 2026-12-18: the panel that carries
+        the denominators is 18 bacterial and 2 protozoan pathogens, and not
+        one of the 20 is a virus. The study's viral findings are reported as
+        discoveries, which is a positives-only record, so they add no cells
+        either. Where the earlier 3 came from is not recorded.
     title: "Firth et al. 2014, New York City Rattus norvegicus"
     doi: "10.1128/mBio.01933-14"
     pmcid: PMC4205793
@@ -588,6 +632,7 @@ candidates:
       response: positives_only
       habitat_arms: []
       depth_source: none
+      lineage_type: none
       evidence: Positives-only by schema, confirmed from the schema.
     title: "VIRION / CLOVER host-virus association databases"
     urban_arm: false
@@ -608,6 +653,7 @@ candidates:
       - wild
       depth_source: none
       lineages: 0
+      lineage_type: none
       evidence: Three pool-level covariate tables; no detection cells.
     artifacts:
       # The article URL (api.figshare.com/v2/articles/24515056) returns the
@@ -641,6 +687,7 @@ candidates:
       - agricultural
       depth_source: not_applicable
       lineages: 3
+      lineage_type: viral
       evidence: Table 1 of the preprint read 2026-12-18.
     sample_size: >-
       750 rodents across urban, semi-urban and rural interfaces over two seasons. Read from Table 1 of the preprint.
@@ -691,6 +738,8 @@ candidates:
       - industrial
       depth_source: not_applicable
       lineages: 1
+      lineage_type: mixed
+      assayed_taxa: 5
       evidence: From the abstract; Table 1 not yet extracted.
     sample_size: >-
       4,145 rodents from 593,563 trap-nights, 2012-2022; pathogen testing covers the 2020-2022 captures only. From the abstract; not verified against Table 1.
@@ -741,6 +790,7 @@ candidates:
       host_overlap_species: 2
       depth_source: not_applicable
       lineages: 1
+      lineage_type: viral
       evidence: From the abstract; tables not retrieved.
     sample_size: >-
       1,022 rodents: 897 Rattus rattus and 125 Mus musculus. From the abstract; not retrieved.
@@ -782,6 +832,7 @@ candidates:
         - agricultural
       depth_source: none
       lineages: 20
+      lineage_type: viral
       evidence: >-
         Both in-body tables read from PMC 2026-12-18.
     title: "Red fox viromes in urban and rural landscapes"
@@ -821,6 +872,7 @@ candidates:
       habitat_arms:
         - settlement
       depth_source: none
+      lineage_type: none
       evidence: >-
         From the abstract; the article is not open access and was not
         retrieved.
@@ -858,6 +910,7 @@ candidates:
       host_overlap_species: 0
       depth_source: not_applicable
       lineages: 2
+      lineage_type: viral
       evidence: >-
         Table 1 retrieved from PMC and read row by row, 2026-12-18.
     title: >-
@@ -913,6 +966,8 @@ candidates:
       host_overlap_species: 12
       depth_source: not_applicable
       lineages: 0          # see rejected_because: eight genera, none of them viral
+      lineage_type: non_viral
+      assayed_taxa: 8
       evidence: >-
         Full text read from PMC 2026-12-18. Counts and pathogen list taken
         from the Results; habitat treatments from the Methods. The overlap
@@ -974,6 +1029,7 @@ candidates:
       response: none
       habitat_arms: []
       depth_source: none
+      lineage_type: none
       evidence: >-
         Nothing read. Europe PMC holds the preprint record (PPR300762) but no
         full text, and bioRxiv refuses automated retrieval.
