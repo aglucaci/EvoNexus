@@ -726,7 +726,7 @@ candidates:
       the same paper are human serology and are not rodent data at all.
 
   shandong_vector_surveillance:
-    status: reachable
+    status: verified_suitable
     assessment:
       country: China
       region: East Asia
@@ -778,6 +778,29 @@ candidates:
       slowness, not bot handling. Download the PDF by hand and
       `sieve screen` it.
 
+    resolved: >-
+      Table 1 extracted 2026-12-19 from the published PDF (sha256
+      7f051395...e20bd). Both open questions are answered YES: positives AND
+      denominators are broken out by habitat, for all seven pathogens. Every
+      published Total reproduces from the per-habitat cells, so the
+      transcription is checked, and it is stored at
+      results/shandong_vector_surveillance/processed/.
+      Constraint 2 holds explicitly: the F. tularensis cell in Other habitats
+      is published as a dash meaning "no testing was conducted", which is
+      `unassessable` rather than zero -- the only deposit in this registry
+      where the third state is printed by the authors themselves.
+      The blocker is NOT constraint 2 and NOT the arms. It is twofold.
+      (1) Grain: a habitat stratum, not a library, so these rows cannot enter
+      the library-level likelihood and must never be pooled with He or Xiang.
+      (2) The wild arm is again entangled: "Other habitats" is farmland plus
+      forestland reported as one bucket, so agricultural and wild are not
+      separable -- the same failure as Xiang's mixed pools, from a different
+      direction.
+      Fitted at its own grain, settlement minus non-built is -0.0023
+      [-0.0056, -0.0000023], converged. It excludes zero by a hair and the
+      exclusion is entirely hantavirus: dropping that one pathogen gives
+      +0.00016 [-0.00084, +0.00123]. See scripts/analyze_shandong.py and
+      Figure S1.
   madagascar_thaiv:
     status: reachable
     assessment:

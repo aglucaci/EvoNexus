@@ -385,3 +385,32 @@ def test_unconditioned_matrix_keeps_its_all_zero_samples():
 def test_all_zero_counts_are_reported_for_a_suitable_matrix():
     res = screen_dataframe(_detection_matrix(n_virus=30, n_sample=150, zero_fraction=0.95))
     assert res.all_zero_rows is not None and res.all_zero_cols is not None
+
+
+# ---------------------------------------------------------------------------
+# Shandong: a transcribed table has to keep agreeing with the paper
+# ---------------------------------------------------------------------------
+
+def test_shandong_table1_reproduces_the_published_totals():
+    """The transcription is checkable because the paper prints its own totals.
+
+    `results/` is not tracked, so this table exists only as the constants in
+    scripts/transcribe_shandong_table1.py. If somebody edits a cell, the row
+    sums stop matching the Total column the authors published, and this fails.
+    """
+    import importlib.util
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parent.parent / "scripts" / "transcribe_shandong_table1.py"
+    spec = importlib.util.spec_from_file_location("transcribe_shandong", src)
+    mod = importlib.util.module_from_spec(spec)
+    # Importing runs the module's own arithmetic assertions against the
+    # published Total column, which is the check this test exists for.
+    spec.loader.exec_module(mod)
+
+    assert len(mod.HABITATS) == 4
+    assert set(mod.SIEVE_HABITAT.values()) == {"settlement", "industrial", "non_built"}
+    # The one published "no testing was conducted" cell must stay unassessable.
+    screened, positive = mod.TABLE1["Francisella tularensis"]
+    assert positive[mod.HABITATS.index("Other habitats")] is None
+    assert screened[mod.HABITATS.index("Other habitats")] == 6
