@@ -63,6 +63,7 @@ import numpy as np
 import pandas as pd
 
 from sieve.core.config import load_config
+from sieve.core.io import read_excel
 from sieve.harmonize.canonical import _build_viruses as _build_viruses_table
 
 DATASET_ID = "he2022_game_animals"
@@ -169,8 +170,8 @@ def load_deposit(deposit_dir: str | Path) -> dict[str, pd.DataFrame]:
     if not deposit.is_dir():
         raise DepositError(f"{deposit} is not a directory")
 
-    libraries = pd.read_excel(_find(deposit, LIBRARIES_FILE, "Table S1 (libraries)"))
-    matrix = pd.read_excel(
+    libraries = read_excel(_find(deposit, LIBRARIES_FILE, "Table S1 (libraries)"))
+    matrix = read_excel(
         _find(deposit, MATRIX_FILE, "Table S2 (virus RPM)"), header=0
     )
 

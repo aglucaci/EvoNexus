@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import warnings
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -70,6 +71,28 @@ def resolve_table(path: str | Path) -> Path:
     raise FileNotFoundError(f"no table found for {path} (tried {_FALLBACK_SUFFIXES})")
 
 
+def read_excel(path: str | Path, **kwargs: Any) -> pd.DataFrame:
+    """Read a workbook, without openpyxl's conditional-formatting warning.
+
+    Several published supplementary tables colour their cells with conditional
+    formatting rules that openpyxl will not round-trip, and it says so on every
+    read. We take values and never write these workbooks back, so the warning
+    describes something that cannot affect a result -- but it fires once per
+    sheet and buries the output of a real run.
+
+    Only that one message is suppressed. Any other openpyxl warning still
+    surfaces, because a warning about the *data* is one we need to see.
+    """
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="Conditional Formatting extension is not supported.*",
+            category=UserWarning,
+            module="openpyxl",
+        )
+        return pd.read_excel(path, **kwargs)
+
+
 def read_table(path: str | Path, **kwargs: Any) -> pd.DataFrame:
     """Read a table written by :func:`write_table` or supplied by a source."""
     target = resolve_table(path)
@@ -89,7 +112,7 @@ def read_any_table(path: str | Path, nrows: int | None = None) -> pd.DataFrame:
         df = pd.read_parquet(target)
         return df.head(nrows) if nrows else df
     if name.endswith((".xlsx", ".xls")):
-        return pd.read_excel(target, nrows=nrows)
+        return read_excel(target, nrows=nrows)
     sep = "\t" if name.endswith((".tsv", ".tsv.gz", ".tab")) else None
     return pd.read_csv(target, sep=sep, engine="python", nrows=nrows)
 

@@ -57,6 +57,7 @@ import numpy as np
 import pandas as pd
 
 from sieve.core.config import load_config
+from sieve.core.io import read_excel
 
 # Reused rather than reimplemented: lineage eligibility must be decided by the
 # same rules here as for every other source, or two datasets in one model would
@@ -168,16 +169,16 @@ def load_deposit(deposit_dir: str | Path) -> dict[str, pd.DataFrame]:
     if not deposit.is_dir():
         raise DepositError(f"deposit directory {deposit} does not exist")
 
-    animals = pd.read_excel(_find(deposit, ANIMALS_FILE), header=_HEADER_ROW)
+    animals = read_excel(_find(deposit, ANIMALS_FILE), header=_HEADER_ROW)
     # The last row of supplementary data 1 is a footnote about the Sample_ID
     # convention, not an animal. Requiring Sample_ID is what makes the animal
     # count 1,072 and agree with the paper.
     animals = animals[animals["Sample_ID"].notna()].copy()
 
-    libraries = pd.read_excel(_find(deposit, LIBRARIES_FILE), header=_HEADER_ROW)
+    libraries = read_excel(_find(deposit, LIBRARIES_FILE), header=_HEADER_ROW)
     libraries = libraries[libraries["Library"].notna()].copy()
 
-    otu = pd.read_excel(_find(deposit, OTU_FILE))
+    otu = read_excel(_find(deposit, OTU_FILE))
     return {"animals": animals, "libraries": libraries, "otu": otu}
 
 
