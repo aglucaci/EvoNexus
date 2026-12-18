@@ -22,6 +22,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from sieve.core import console
 from sieve.core.config import load_config
 from sieve.quantify.matrix import dataset_contrast
 
@@ -95,16 +96,34 @@ def run_analysis(
     root.mkdir(parents=True, exist_ok=True)
 
     stages: list[dict[str, Any]] = []
+    total = 7 if report else 4
+
+    console.stage("Resolving the contrast",
+                  f"{exposed} (U=1) versus {reference} (U=0), declared for "
+                  f"this dataset", 1, total)
+    console.finding("rationale", rationale.strip().split(".")[0] + ".")
 
     # 1. Build ---------------------------------------------------------------
+    console.stage("Building canonical tables",
+                  "parsing the deposit into sites, hosts, libraries, viruses "
+                  "and detections, and resolving the three-state response",
+                  2, total)
     build = _load_builder(entry["builder"])
     built = build(deposit, root / "processed")
     counts = (built.get("summary") or {}).get("counts") or {}
+    for key in ("libraries", "hosts", "sites", "detections"):
+        if counts.get(key) is not None:
+            console.finding(key, counts[key])
     stages.append({"stage": "build", "status": "ok",
                    "libraries": counts.get("libraries"),
                    "out": str(root / "processed")})
 
     # 2. QC ------------------------------------------------------------------
+    console.stage("Evaluating the quality gates",
+                  "seven assertions; G4 asks whether both poles are sampled "
+                  "deeply enough, G5 whether they share host species. A "
+                  "critical failure stops the primary model",
+                  3, total)
     from sieve.qc.run import run_qc
 
     qc = run_qc(processed_dir=root / "processed", out_dir=root / "qc",
@@ -112,8 +131,14 @@ def run_analysis(
     stages.append({"stage": "qc", "status": qc["status"],
                    "primary_model_allowed": qc["primary_model_allowed"],
                    "out": str(root / "qc")})
+    console.finding("primary model allowed", qc["primary_model_allowed"])
 
     # 3. Matrix --------------------------------------------------------------
+    console.stage("Building the analysis frame",
+                  "one row per assessable library x lineage cell. Cells never "
+                  "screened, or below the depth floor, are dropped here and "
+                  "never imputed as zeros",
+                  4, total)
     from sieve.quantify.matrix import run_matrix
 
     matrix = run_matrix(processed_dir=root / "processed", out_dir=root / "matrix",
@@ -121,6 +146,10 @@ def run_analysis(
                         filters_config=filters_config)
     stages.append({"stage": "matrix", "status": matrix.get("status", "ok"),
                    "out": str(root / "matrix")})
+    summary = matrix.get("summary") or {}
+    for key in ("n_cells", "n_libraries", "n_virus_units", "n_host_species"):
+        if summary.get(key) is not None:
+            console.finding(key, summary[key])
 
     frame_path = Path(root / "matrix" / f"analysis_frame_{resolution}.parquet")
 
@@ -137,6 +166,11 @@ def run_analysis(
         return _summary(dataset, exposed, reference, rationale, root, stages,
                         qc, matrix, fitted=False)
 
+    console.stage("Fitting the hierarchical detection model",
+                  "Bernoulli over eligible cells; logit link with varying "
+                  "intercepts by family, lineage, host, tissue, site and "
+                  "batch, plus the habitat term. NUTS, non-centred",
+                  5 if report else 4, total)
     from sieve.bayesian.run import run_bayesian
 
     fit = run_bayesian(
@@ -174,7 +208,20 @@ def _downstream(root: Path, frame_path: Path, cores: int | None,
     from sieve.reporting.run import run_reporting
     from sieve.validation.crossval import run_validation
 
-    for name, call, out in (
+    narration = {
+        "connectivity": ("Posterior cross-host connectivity",
+                         "expected co-detection of the same lineage in each "
+                         "pair of host species, against a sampling-preserving "
+                         "null"),
+        "validation": ("Held-out cross-validation",
+                       "refits with whole sites held out, to ask whether the "
+                       "model predicts detection at places it has not seen"),
+        "report": ("Drawing the figures",
+                   "five figures with their source tables and legends; a "
+                   "figure whose inputs are absent is emitted as an explicit "
+                   "placeholder, never drawn thin"),
+    }
+    for i, (name, call, out) in enumerate((
         ("connectivity", lambda: run_connectivity(
             posterior_dir=root / "bayesian", model=model,
             frame_path=frame_path, out_dir=root / "connectivity"),
@@ -184,15 +231,18 @@ def _downstream(root: Path, frame_path: Path, cores: int | None,
             cores=cores), root / "validation"),
         ("report", lambda: run_reporting(
             results_dir=root, out_dir=root / "report"), root / "report"),
-    ):
+    ), start=5):
+        title, explains = narration[name]
+        console.stage(title, explains, i + 1, 7)
         try:
             result = call()
-            stages.append({"stage": name,
-                           "status": (result or {}).get("status", "ok"),
-                           "out": str(out)})
+            status = (result or {}).get("status", "ok")
+            stages.append({"stage": name, "status": status, "out": str(out)})
+            console.finding("status", status)
         except Exception as exc:  # a later stage should still be attempted
             stages.append({"stage": name, "status": "failed",
                            "reason": f"{type(exc).__name__}: {exc}"})
+            console.error(f"{name}: {type(exc).__name__}: {exc}")
 
 
 def _summary(dataset, exposed, reference, rationale, root, stages, qc, matrix,

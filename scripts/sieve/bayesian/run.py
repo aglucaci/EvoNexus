@@ -17,6 +17,7 @@ from sieve.bayesian.contrast import (
 from sieve.bayesian.design import build_design
 from sieve.bayesian.diagnostics import compare_models, convergence_report, psis_loo
 from sieve.bayesian.fit import fit_model, resolve_engine, save_posterior
+from sieve.core import console
 from sieve.core.config import load_config, resolve_variant
 from sieve.core.io import read_json, read_table, write_json, write_table
 from sieve.core.run_record import RunRecord
@@ -144,14 +145,17 @@ def run_bayesian(
 
     prior_check_written = False
 
+    ladder = console.Progress(len(models), "models")
     for model_name in models:
         spec = (comparisons.get("models") or {}).get(model_name) or {}
         ok, unmet = _requirements_met(spec, context)
         if not ok:
             skipped[model_name] = unmet
             record.warn(f"{model_name} not fitted: unmet requirements {unmet}")
+            ladder.advance(f"{model_name} skipped")
             continue
 
+        ladder.advance(f"fitting {model_name}", amount=0)
         terms = _model_terms(comparisons, model_name)
         design = build_design(
             frame, terms, model_name=model_name,
@@ -199,6 +203,7 @@ def run_bayesian(
             loos[model_name] = psis_loo(posterior["log_likelihood"])
 
         fitted[model_name] = posterior
+        ladder.advance(f"{model_name} done")
         results[model_name] = {
             "paths": paths,
             "convergence": conv["metrics"],
@@ -282,6 +287,8 @@ def run_bayesian(
                 f"over {recovery['n_parameters_checked']} parameters (synthetic)"
             )
 
+    ladder.close(f"{len(fitted)} fitted, {len(skipped)} skipped")
+
     # ---- sensitivity -----------------------------------------------------
     sensitivity_path = None
     if run_sensitivity and contrast.get("status") == "ok":
@@ -293,7 +300,16 @@ def run_bayesian(
 
             tables = load_canonical(processed_dir)
 
+        n_sens = (len(sens_cfg.get("prior_variants", []))
+                  + len(sens_cfg.get("restrictions", [])))
+        console.stage("Sensitivity analyses",
+                      "the same contrast refit under other priors and under "
+                      "restrictions that each remove one explanation: shared "
+                      "host species, pooling, rare lineages, depth imbalance")
+        sens_bar = console.Progress(n_sens, "variants")
+
         for variant in sens_cfg.get("prior_variants", []):
+            sens_bar.advance(f"prior={variant}")
             if variant == prior_variant:
                 sens_rows.append(_sens_row("prior", variant, contrast))
                 continue
@@ -314,6 +330,7 @@ def run_bayesian(
 
         for restriction in (sens_cfg.get("restrictions") or []):
             name = restriction.get("name")
+            sens_bar.advance(f"restriction={name}")
             try:
                 sub = apply_restriction(frame, name, tables)
                 if len(sub) < 50 or sub["habitat"].nunique() < 2:
@@ -336,6 +353,7 @@ def run_bayesian(
             except Exception as exc:
                 record.warn(f"sensitivity restriction={name} failed: {type(exc).__name__}: {exc}")
 
+        sens_bar.close()
         if sens_rows:
             sensitivity_path = write_table(pd.DataFrame(sens_rows), out / "sensitivity")
             record.add_output(sensitivity_path, role="sensitivity")

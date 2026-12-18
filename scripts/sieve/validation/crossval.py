@@ -18,6 +18,7 @@ import pandas as pd
 from sieve.bayesian.design import build_design
 from sieve.bayesian.fit import fit_model
 from sieve.bayesian.predict import PosteriorPredictor, expit
+from sieve.core import console
 from sieve.core.config import load_config, resolve_variant
 from sieve.core.io import read_table, write_json, write_table
 from sieve.core.run_record import RunRecord
@@ -122,7 +123,9 @@ def cross_validate(
     pooled_p: list[np.ndarray] = []
     failures: list[str] = []
 
+    fold_bar = console.Progress(len(folds), "folds")
     for fold_name, held_out in folds:
+        fold_bar.advance(f"holding out {len(held_out)} {group_column}", amount=0)
         test_mask = frame[group_column].astype(str).isin(set(map(str, held_out)))
         train = frame[~test_mask]
         test = frame[test_mask]
@@ -147,8 +150,12 @@ def cross_validate(
             fold_rows.append(scores)
             pooled_y.append(y)
             pooled_p.append(p.mean(axis=0))
+            fold_bar.advance(fold_name)
         except Exception as exc:
             failures.append(f"{fold_name}: {type(exc).__name__}: {exc}")
+            fold_bar.advance(f"{fold_name} FAILED")
+
+    fold_bar.close(f"{len(failures)} failed" if failures else "")
 
     if not fold_rows:
         return {"status": "failed", "failures": failures}

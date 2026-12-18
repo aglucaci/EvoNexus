@@ -17,6 +17,7 @@ import os
 import platform
 import shutil
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -191,3 +192,92 @@ def error(message: str) -> None:
 def result(payload: Any) -> None:
     """The command's result: JSON, on stdout, alone."""
     print(json.dumps(payload, indent=2, default=str), flush=True)
+
+
+# -- stage narration ------------------------------------------------------
+def stage(title: str, explains: str | None = None, n: int | None = None,
+          of: int | None = None) -> None:
+    """Announce a stage and say, in a line, what it is computing.
+
+    A pipeline that prints only its stage names tells you where it is but not
+    what it is doing, and these stages are minutes long. The explanation is
+    the part a reader needs when a number later looks wrong.
+    """
+    counter = f"[{n}/{of}] " if n and of else ""
+    _emit("")
+    _emit(f"  {paint(counter + title, 'cyan', 'bold')}")
+    if explains:
+        _emit(f"    {paint(explains, 'dim')}")
+
+
+def finding(label: str, value: Any) -> None:
+    """A number worth seeing as it is produced."""
+    _emit(f"    {paint(label, 'grey')}  {paint(_render_value(value), 'bold')}")
+
+
+# -- progress -------------------------------------------------------------
+class Progress:
+    """A bar on a terminal, one line per item when redirected.
+
+    Writes to stderr like everything else here, so a bar can never land in
+    the JSON on stdout. When stderr is not a TTY the carriage-return redraw
+    would produce an unreadable wall, so each item gets its own plain line.
+    """
+
+    WIDTH = 24
+
+    def __init__(self, total: int, label: str) -> None:
+        self.total = max(int(total), 0)
+        self.label = label
+        self.done = 0
+        self.start = time.monotonic()
+        self._tty = sys.stderr.isatty() and not _STATE["quiet"]
+        self._last = ""
+        if not _STATE["quiet"] and not self._tty:
+            _emit(f"    {label}: {self.total} to do")
+
+    def advance(self, item: str = "", amount: int = 1) -> None:
+        self.done = min(self.done + amount, self.total) if self.total else self.done
+        if _STATE["quiet"]:
+            return
+        elapsed = time.monotonic() - self.start
+        if self._tty:
+            self._draw(item, elapsed)
+        else:
+            _emit(f"    {self.label} {self.done}/{self.total}"
+                  f"{'  ' + item if item else ''}  ({elapsed:.0f}s)")
+
+    def _draw(self, item: str, elapsed: float) -> None:
+        frac = (self.done / self.total) if self.total else 0.0
+        filled = round(frac * self.WIDTH)
+        bar = "#" * filled + "-" * (self.WIDTH - filled)
+        eta = ""
+        if 0 < frac < 1:
+            eta = f"  eta {int(elapsed / frac - elapsed)}s"
+        line = (f"    {self.label} {paint('[' + bar + ']', 'blue')} "
+                f"{self.done}/{self.total}{eta}"
+                f"{'  ' + item if item else ''}")
+        pad = max(0, len(self._last) - len(line))
+        print("\r" + line + " " * pad, end="", file=sys.stderr, flush=True)
+        self._last = line
+
+    def close(self, summary: str = "") -> None:
+        if _STATE["quiet"]:
+            return
+        elapsed = time.monotonic() - self.start
+        if self._tty:
+            print("\r" + " " * (len(self._last) + 2), end="\r",
+                  file=sys.stderr, flush=True)
+        _emit(f"    {paint('done', 'green')} {self.label}: "
+              f"{self.done}/{self.total} in {elapsed:.1f}s"
+              f"{'  ' + summary if summary else ''}")
+
+
+def track(items, label: str, total: int | None = None):
+    """Iterate, drawing a bar. The item's own name is shown while it runs."""
+    seq = list(items)
+    bar = Progress(total if total is not None else len(seq), label)
+    for entry in seq:
+        yield entry
+        bar.advance(str(entry) if not isinstance(entry, tuple) else str(entry[0]))
+    bar.close()
