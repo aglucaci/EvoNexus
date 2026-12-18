@@ -68,9 +68,21 @@ trajectory becomes an ecological statement only when the libraries carrying it
 also carry where the animal lived, what else was screened for, and at what
 depth.
 
-Metatranscriptomic surveys of wild and synanthropic mammals now routinely
-report hundreds of viral lineages across hundreds of hosts, and routinely
-frame their findings in terms of human proximity. The inferential step from
+Environmental metatranscriptomics has shown what the integrated version
+looks like. The Urban & Peri-urban RNA Virus Atlas assembled 2,922
+metatranscriptomic samples across 102 cities in 31 countries, spanning
+human-dense settings and the peri-urban surroundings, and recovered 54,945 RNA
+viruses of which 77% were previously unobserved — together with host-association
+analyses identifying vertebrate- and pathogen-related viral diversity [14]. The
+reason that atlas can speak to an urban gradient at all is a property of its
+design rather than of its scale: the exposure contrast was a sampling variable
+from the outset, so every sequenced unit carries the setting it came from.
+
+Animal-host surveys are where the same gradient matters most for spillover, and
+it is there that the joint is usually broken. Metatranscriptomic surveys of wild
+and synanthropic mammals now routinely report hundreds of viral lineages across
+hundreds of hosts, and routinely frame their findings in terms of human
+proximity. The inferential step from
 such a survey to a statement about habitat is rarely made explicit. It
 requires, at minimum, that the deposit distinguish a virus that was looked
 for and not found from a virus that was never looked for, that habitat be
@@ -526,6 +538,20 @@ failure: the exposure variable and the molecular measurement end up at
 different levels of aggregation, and nothing downstream can put them back
 together.
 
+The contrast with environmental sampling is instructive precisely because the
+molecular methods are the same. In the urban and peri-urban atlas [14] the
+setting is attached to the sample because the sampling design made it so, and
+the urban gradient therefore survives into every downstream analysis. Nothing
+about metatranscriptomics forces the loss we document; what differs is whether
+the exposure contrast was treated as a design variable at collection or as
+descriptive metadata attached to an animal and later pooled away. We note that
+such an atlas cannot substitute for the animal-host question — an environmental
+sample has no host species, so the overlap condition that decides whether a
+habitat contrast is within-species or between-species is not even defined for
+it, and the estimand here is explicitly about animals. The point is narrower
+and, we think, more useful: the design property that makes one tractable is
+the one missing from the other, and it costs nothing at collection.
+
 It is worth being precise about what would and would not fix this. **More
 sequencing would not.** Neither failure is a power failure: He's G5 failure
 is about which host species were sampled where, and Xiang's G4 failure is
@@ -758,3 +784,11 @@ documented in `config/screening_candidates.yaml`.
     etiological investigation in China: results from vector biology
     surveillance — Shandong Province, China, 2012–2022. *China CDC Weekly*
     6(36):911–917. doi:10.46234/ccdcw2024.193
+14. Gao Z, Wu J, Lucaci AG, Ouyang J, Wang L, Ryon KA, Elhaik E, Probst AJ,
+    Rodó X, Velavan TP, Chasapi A, Ouzounis CA, Oliveira M, Dias-Neto E,
+    Osuolale O, Poulsen M, Meleshko D, Bhattacharyya M, Ugalde JA, Tull A,
+    Rubins KH, Sierra MA, Tierney BT, Prithiviraj B, Sharma NK, Munteanu V,
+    Mangul S, Kurt K, et al. (2026). Diversity and distinctive characteristics
+    of the global RNA virome in urban and peri-urban environments. *Nature
+    Communications* 17(1):6397. doi:10.1038/s41467-026-73605-z. Preprint 2025,
+    doi:10.21203/rs.3.rs-6735172/v1

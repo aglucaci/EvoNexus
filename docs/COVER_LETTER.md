@@ -19,6 +19,16 @@ our holistic understanding of viral emergence, cross-kingdom transmission, and
 the eco-epidemiology of spillover events." This manuscript measures that
 fragmentation rather than asserting it.
 
+It also follows directly from our work on the global urban and peri-urban RNA
+virome (*Nature Communications* 17:6397, 2026; preprint 2025), which assembled
+2,922 metatranscriptomic samples across 102 cities and 31 countries into an
+atlas spanning human-dense and peri-urban settings. That study could speak to
+an urban gradient because the gradient was a sampling variable from the
+outset. The present manuscript asks the same question one level up the
+transmission chain — in animal hosts, where spillover risk is actually
+realised — and finds that the public record there cannot support it, for
+reasons we can name precisely.
+
 We asked the simplest question at the ecology–health interface — do animals
 living alongside people carry more detectable viruses than conspecifics in
 unmodified habitat? — and specified the estimand before looking: the
@@ -77,13 +87,15 @@ Weill Cornell Medicine
 
 ## Notes before sending — not part of the letter
 
-1. **Verify the solicitation's premise.** The invitation email states "Your
-   work on urban RNA viromes from 2025 shows how to map these pathways." I
-   could not verify that such a paper exists, and I did not search for it.
-   Frontiers' Research Topic invitations are frequently generated in bulk with
-   generic personalisation. If the paper is real, cite it in the letter and in
-   the manuscript's Introduction, where it would strengthen the framing
-   considerably. If it is not, do not let the phrasing shape the submission.
+1. **The solicitation's premise checks out.** The invitation's "your work on
+   urban RNA viromes from 2025" is the Research Square preprint
+   (10.21203/rs.3.rs-6735172/v1), now published as Gao et al., *Nature
+   Communications* 17(1):6397 (2026), doi:10.1038/s41467-026-73605-z. It is
+   cited as reference [14] in the manuscript — in the Introduction, for the
+   design lesson, and in the Discussion, for the contrast between an exposure
+   gradient captured as a sampling variable and one attached to an animal and
+   pooled away. Confirm the author-list abbreviation and whether you want the
+   preprint cited alongside the published version.
 
 2. **The invitation also proposes a framing we did not adopt**: that "a
    metatranscriptomic manuscript on urban transmission would resolve this."
