@@ -24,7 +24,22 @@ SRC = Path("docs/MANUSCRIPT.md")
 DST = Path("docs/MANUSCRIPT.docx")
 SERIF, MONO, BODY = "Times New Roman", "Menlo", 11
 USABLE = 9360  # dxa across Letter inside 1in margins
-WIDTHS = {0: (2600, 3380, 3380), 1: (1150, 1500, 1500, 2210, 1200, 1800)}
+
+
+def column_widths(n: int) -> tuple[int, ...]:
+    """A wider first column, the rest split evenly.
+
+    Keyed off the column count rather than the table's position, because the
+    manuscript gains and loses tables as it is edited and a positional map
+    silently puts the wrong widths on the wrong table.
+    """
+    if n < 2:
+        return (USABLE,)
+    first = int(USABLE * (0.34 if n <= 3 else 0.26))
+    rest = (USABLE - first) // (n - 1)
+    widths = [first] + [rest] * (n - 1)
+    widths[-1] += USABLE - sum(widths)  # absorb the rounding
+    return tuple(widths)
 
 
 def _fonts(el, name: str) -> None:
@@ -73,7 +88,7 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "raw.docx"
-        subprocess.run(["pandoc", str(SRC), "-f", "gfm", "-t", "docx",
+        subprocess.run(["pandoc", str(SRC), "-f", "gfm+tex_math_dollars", "-t", "docx",
                         "-o", str(raw)], check=True)
         d = docx.Document(str(raw))
 
@@ -118,7 +133,7 @@ def main() -> int:
         rule(borders, "w:top", 12)
         rule(borders, "w:bottom", 12)
         tblPr.append(borders)
-        widths = WIDTHS.get(idx)
+        widths = column_widths(len(t.columns))
         if widths and len(widths) == len(t.columns):
             assert sum(widths) == USABLE, (idx, sum(widths))
             grid = t._tbl.find(qn("w:tblGrid"))

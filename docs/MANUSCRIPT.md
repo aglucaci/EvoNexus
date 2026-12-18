@@ -1,14 +1,16 @@
-# Two public viromic deposits cannot yet support a settlement-versus-wild comparison of virus detection: a pre-specified gated reanalysis
+# Can public viromic deposits support a settlement-versus-wild comparison of virus detection? A pre-specified gated reanalysis
 
 **A. Lucaci**
 
 *Weill Cornell Medicine, New York, NY, USA*
 
-> **Draft status.** Every number in this manuscript is reproduced from the
-> artifacts in `results/` at commit `742ea67`. Nothing here is a released
-> estimate: both analysed deposits are stopped by a critical data gate, and
-> every posterior reported below was obtained by overriding that stop with
-> `--despite-gates`. The affiliation line and author list are placeholders.
+> **Draft status.** Every number in this manuscript is read from the
+> artifacts in `results/`, and was last checked against them on 2026-12-19
+> by the comparison in `scripts/` rather than by hand. Nothing here is a
+> released estimate: both library-level deposits are stopped by a critical
+> data gate, and every posterior reported below was obtained by overriding
+> that stop with `--despite-gates`. The affiliation line and author list are
+> placeholders.
 
 ---
 
@@ -69,45 +71,249 @@ yet be asked.
 
 ## Methods
 
-Full specifications are in `docs/STATISTICAL_METHODS.md` and
-`docs/METHODS_DRAFT.md`; this is a summary.
+The pipeline, thresholds and priors are declared in configuration rather than
+in code paths, so every quantity below is reproducible from the repository:
+`config/qc_gates.yaml`, `config/priors.yaml`, `config/viral_filters.yaml` and
+`config/model_comparisons.yaml`. `docs/STATISTICAL_METHODS.md` carries the
+full specification; this section carries enough of it to check the result.
 
-**Response.** The unit is a library × viral-lineage cell with three states:
-`positive`, `negative` (screened at adequate depth, not detected) and
-`unassessable` (never screened, or below the depth floor of 10⁶ effective
-reads). Unassessable cells never enter the likelihood and are never imputed
-as zeros.
+### Observation unit and the three-state response
 
-**Model.** A hierarchical Bayesian logistic model of detection, with
-non-centred random effects for site, host species, viral family and
-sequencing batch, and log effective depth as an offset-like covariate. Fitted
-in PyMC with NUTS [1], four chains, 1,000 warmup and 1,000 post-warmup draws,
-`target_accept` 0.9, seed 20250101. Convergence is gated at R̂ ≤ 1.01 and
-bulk and tail ESS ≥ 400, using the rank-normalized definitions of Vehtari et
-al. [2]. We fit a ladder of five nested models (M0 intercept-only through M3
-habitat plus host-by-family) and compare them by PSIS-LOO via ArviZ [3,4].
+The unit is a **sequencing library $l$ × viral lineage unit $v$** cell. A
+library is one sequenced nucleic-acid preparation from a single animal or a
+documented pool; a lineage unit is a published viral lineage, or a viral
+family where lineages too rare to support a lineage-specific effect are
+pooled. Each cell takes one of three states:
 
-**Estimand.** The contrast is not a model coefficient but a standardized
-difference in detection probability, obtained by g-computation [5,6]: the
-posterior is evaluated twice over the same reference population of cells,
-once with every library set to the exposed habitat and once to the reference,
-at a new site and a new sequencing batch. Direction is summarized by
-p_direction [7]. We report 95% highest-density intervals throughout.
+| State | Meaning | Enters the likelihood as |
+|---|---|---|
+| `positive` | Detection passing mapping-support thresholds, in a screened library | $y_{lv} = 1$ |
+| `negative` | Screened against the common panel at adequate depth, not detected | $y_{lv} = 0$ |
+| `unassessable` | Not screened for that lineage, or below the effective-depth floor | missing — dropped |
 
-**Gates.** Seven gates run before any model is fitted (G1 identifiers, G2
-biological structure, G3 detection validity, G4 exposure, G5 host overlap, G6
-sample dependence, G7 viral classification), with thresholds declared in
-`config/qc_gates.yaml`. A critical gate failure stops the primary model. Each
-gate reports the metric it failed on and the bound it had to clear, so a near
-miss is distinguishable from a structural gap.
+Unassessable cells never enter the likelihood and are never imputed as zeros.
+The depth floor is $D_l \ge 10^6$ effective (non-host, non-rRNA) reads. A
+positive observed in a library that was not screened for that lineage is
+recorded as `positive_outside_assessed_universe` and excluded: counting it
+while discarding that library's zeros would bias detection upward precisely
+where sequencing effort was lowest.
 
-**Contrast declaration.** The target estimand is settlement versus wild. A
-deposit that cannot reach it must declare its own nearest estimable pair in
+This is the whole reason the project exists. A matrix of detections alone
+cannot support a detection *probability*, because every unobserved cell is
+simultaneously consistent with a true negative and an unscreened one.
+
+### Likelihood
+
+For library $l$ and lineage unit $v$,
+
+$$Y_{lv} \sim \mathrm{Bernoulli}(p_{lv})$$
+
+$$
+\begin{aligned}
+\mathrm{logit}(p_{lv}) &= \alpha + a_{f(v)} + a_v + \beta_U U_l \\
+ &\quad + b_{h(l)} + \kappa_{h(l),f(v)} + c_{t(l)} + g_{r(l)} + s_{\mathrm{batch}(l)} \\
+ &\quad + \gamma_D \log D_l + \gamma_N \log N_l + \gamma_T T_l + \boldsymbol{\theta}^\top E_l
+\end{aligned}
+$$
+
+| Term | Meaning |
+|---|---|
+| $\alpha$ | Intercept |
+| $a_{f(v)},\; a_v$ | Viral family and lineage varying intercepts |
+| $\beta_U U_l$ | Habitat indicator: exposed (1) versus reference (0) |
+| $b_{h(l)}$ | Host species |
+| $\kappa_{h(l),f(v)}$ | Shrinkage-regularized host × viral-family interaction |
+| $c_{t(l)}$ | Tissue group |
+| $g_{r(l)},\; s_{\mathrm{batch}(l)}$ | Sampling site and sequencing batch |
+| $\gamma_D \log D_l$ | Effective sequencing depth (a free coefficient, not an offset) |
+| $\gamma_N \log N_l$ | Pool size, the animals contributing to the library |
+| $\gamma_T T_l$ | Standardized collection time |
+| $\boldsymbol{\theta}^\top E_l$ | Supported site-level ecological covariates |
+
+Depth enters as an estimated coefficient rather than a fixed offset because
+the published RPM denominators are not identical across deposits, and forcing
+$\gamma_D = 1$ would assert a proportionality the data do not establish.
+
+The host × family interaction $\kappa_{h,f}$ is not decoration. Without it,
+host-sharing predictions are driven by overall differences in host and
+lineage detection frequency rather than by lineage-specific host
+associations, so the connectivity analysis would measure sampling effort
+rather than biology.
+
+### Priors
+
+All continuous predictors are standardized on the modelled subset, so priors
+are on the standardized scale.
+
+| Parameter | Prior |
+|---|---|
+| $\alpha$ | $\mathcal{N}(-3,\; 1.5)$ |
+| $\beta_U,\; \gamma_D,\; \gamma_N$ | $\mathcal{N}(0,\; 1)$ |
+| $\gamma_T,\; \boldsymbol{\theta}$ | $\mathcal{N}(0,\; 0.5)$ |
+| Family / lineage / host / tissue / site scales | $\mathrm{HalfNormal}(1)$ |
+| Batch scale | $\mathrm{HalfNormal}(0.75)$ |
+| Host × family interaction scale | $\mathrm{HalfNormal}(0.5)$ |
+
+The $\mathcal{N}(-3, 1.5)$ intercept places most prior mass on marginal
+detection rates between roughly 0.1% and 30%, which is the range published
+viromes occupy. Sensitivity variants `tight` and `wide` halve and roughly
+double the key scales; `wide` sets $\beta_U \sim \mathcal{N}(0, 2.5)$.
+
+**Prior predictive check.** Detections are simulated under the priors alone,
+before any data is seen. If the implied marginal detection rate falls outside
+0.05%–35% the run warns: priors implying implausible virome prevalence are
+not weakly informative, they are wrong.
+
+### Model ladder
+
+All members share the same eligible-observation set, so predictive
+comparisons are well defined.
+
+| Model | Terms added | Question it answers |
+|---|---|---|
+| M0 | Viral identity, depth, pool size, time, batch | What does sequencing effort alone predict? |
+| M1 | + host species, tissue | Does sample composition explain it? |
+| M2 | + site | Is habitat confounded with place? |
+| M3 | + habitat, host × family | **Primary habitat comparison** |
+| M4 | + ecological covariates | Does measured ecology explain the habitat term? |
+| M5 | + host phylogenetic covariance | Does host relatedness explain host effects? |
+
+M4 is fitted only when ecological covariates cover enough modelled cells, M5
+only when a host phylogeny is supplied; an unmet requirement is recorded as a
+skipped model rather than silently dropped. Models are compared by PSIS-LOO
+[3,4], reported as $\widehat{\mathrm{elpd}}_{\mathrm{loo}}$ with its standard
+error, pairwise differences with the standard error of the difference, and
+Pareto-$\hat{k}$ warnings.
+
+### Inference
+
+PyMC with NUTS [1]: 4 chains, 1000 warmup and 1000 post-warmup draws,
+`target_accept` $= 0.9$, seed 20250101. Varying effects use a non-centred
+parameterization, $a_j = \mu + \sigma z_j$ with $z_j \sim \mathcal{N}(0,1)$,
+which removes the funnel geometry that otherwise stalls the sampler at small
+group counts.
+
+Results are not released unless $\hat{R} \le 1.01$ for every parameter, bulk
+and tail ESS $\ge 400$, divergent transitions $\le 0.5\%$ of draws, and
+maximum-tree-depth hits $\le 5\%$, with $\hat{R}$ and ESS on the split-chain
+rank-normalized definitions of Vehtari et al. [2].
+
+### The estimand, and how it is computed
+
+The target is **the difference in average lineage-level detection probability
+between habitats, standardized to one common sampling distribution** — not a
+model coefficient. Writing $\mathcal{R}$ for a reference population of library
+profiles, restricted to host species observed in both habitats and crossed
+with every modelled lineage,
+
+$$
+\overline{p}(U=u) \;=\; \frac{1}{|\mathcal{R}|}
+\sum_{(l,v) \in \mathcal{R}}
+\mathrm{logit}^{-1}\!\big(\eta_{lv} \,\big|\, U_l = u,\;
+g_{r} = g^{\star},\; s_{\mathrm{batch}} = s^{\star}\big)
+$$
+
+$$\Delta \;=\; \overline{p}(U=1) \;-\; \overline{p}(U=0)$$
+
+evaluated at every posterior draw, so $\Delta$ has a full posterior rather
+than a point value with a delta-method interval. Tissue, depth, pool size,
+time and ecology are held at their observed values. The site and batch terms
+are drawn fresh from their estimated population distributions
+($g^{\star}, s^{\star}$, the `__new_site__` and `__new_batch__` levels), and
+**the same draws are used for both arms**, so the contrast is paired and the
+site variance does not inflate it.
+
+We report $\Delta$ with its posterior mean, median and 95% highest-density
+interval; $\beta_U$ on the log-odds scale; the odds ratio; and
+$p_{\mathrm{dir}} = \max\{\Pr(\Delta>0),\, \Pr(\Delta<0)\}$, the probability
+of direction [7]. This is a g-computation / standardization estimator in the
+sense of Robins [5] and Hernán and Robins [6].
+
+**It is an observational association, not a causal effect of urbanisation.**
+Habitat is not randomized, sites are not interchangeable, and the
+standardization removes only measured and modelled differences in sampling.
+That sentence is attached to every artifact the contrast produces.
+
+### Gates, and the margin by which one fails
+
+Seven gates run before any model is fitted: G1 identifiers, G2 biological
+structure, G3 detection validity, G4 exposure, G5 host overlap, G6 sample
+dependence, G7 viral classification. A critical failure stops the primary
+model; the thresholds live in `config/qc_gates.yaml` so a reviewer can see
+and change them, and none was moved in this work.
+
+Each gate compares a metric $m$ against a declared bound $m_0$ in a stated
+direction, and reports not only pass or fail but the **relative margin**
+
+$$
+\delta \;=\;
+\begin{cases}
+\dfrac{\max(0,\; m_0 - m)}{\lVert m_0 \rVert}, & \text{lower bound } (m \ge m_0)\\[2ex]
+\dfrac{\max(0,\; m - m_0)}{\lVert m_0 \rVert}, & \text{upper bound } (m \le m_0)
+\end{cases}
+\qquad
+\lVert m_0 \rVert =
+\begin{cases}
+|m_0|, & m_0 \neq 0\\
+1, & m_0 = 0
+\end{cases}
+$$
+
+so that a gate missed by a point is distinguishable from one missed by half.
+The denominator is guarded because one declared bound is exactly zero (G1
+tolerates no orphan detections), where a relative margin is undefined and the
+absolute shortfall is the meaningful quantity.
+Where a gate fails on several criteria, the binding margin is
+$\arg\max_j \delta_j$. Gate G5, the one that stops He 2022, is the fraction
+of habitat-classified libraries belonging to host species sampled at both
+poles with at least two libraries each,
+
+$$
+m_{\mathrm{G5}} = \frac{\#\{l : h(l) \in \mathcal{S}\}}
+{\#\{l : U_l \text{ is classified}\}},
+\qquad
+\mathcal{S} = \{h : n_{h,1} \ge 2 \;\wedge\; n_{h,0} \ge 2\},
+$$
+
+with floor $m_0 = 0.30$. It asks whether the contrast is within-species at
+all, and a deposit that fails it is comparing different animals, not the same
+animals in different places.
+
+### Contrast declaration
+
+The project's target estimand is settlement versus wild. A deposit that
+cannot reach it must declare its own nearest estimable pair in
 `config/viral_filters.yaml`; an undeclared dataset is an error, never a
 silent fallback. The declared pair and its rationale are carried into every
-run record.
+run record, and gates G4 and G5 are evaluated against *that* pair rather than
+against a hard-coded one.
 
----
+### Sensitivity
+
+Across prior variants (`regularizing`, `tight`, `wide`), lineage resolutions
+(`lineage`, `family`, `strict`) and sample restrictions (`overlap_only`,
+`no_pools`, `drop_rare_lineages`, `depth_matched`). A restriction leaving too
+few cells, or only one habitat, is reported as `not_estimable` rather than as
+a null result.
+
+### A separate stratum-level model
+
+One further deposit (Sun et al. [13], Shandong) publishes counts by habitat
+stratum rather than by library, and is fitted separately. For pathogen $q$
+in habitat stratum $u$, with $N_{qu}$ animals screened and $K_{qu}$ positive,
+
+$$K_{qu} \sim \mathrm{Binomial}(N_{qu},\; \pi_{qu}), \qquad
+\mathrm{logit}(\pi_{qu}) = \alpha_q + \beta_u, \quad \beta_{u_0} \equiv 0$$
+
+with $\alpha_q = \mu + \sigma z_q$, $z_q \sim \mathcal{N}(0,1)$,
+$\mu \sim \mathcal{N}(0, 1.5)$, $\sigma \sim \mathrm{HalfNormal}(1)$ and
+$\beta_u \sim \mathcal{N}(0, 1.5)$; two of its seven pathogens have no
+positives anywhere, and an unpooled intercept for those is unidentified. The
+contrast is standardized over the pathogen panel exactly as $\Delta$ is over
+$\mathcal{R}$. **The unit is an animal screened for a pathogen, not a library
+screened for a lineage.** The two estimands have different denominators and
+only look alike written down; these rows are never pooled with the
+library-level likelihood.
 
 ## Results
 
@@ -217,6 +423,38 @@ convergence (R̂ 1.0122) and is not interpreted.
 For Xiang, M3 (−182.10) and M0 (−184.45) differ by 2.35 against a dse of
 2.20 — barely one standard error, not distinguishable. With 703 cells, the
 habitat model does not demonstrably outperform an intercept.
+
+### A third deposit has the missing arm, and one pathogen carries it
+
+Sun et al. [13] report rodent pathogen screening across four habitat strata
+in Shandong, 2012–2022, and is the only source located that publishes a
+non-built arm with denominators. It is also the only one in which the third
+state is printed by the authors: the *Francisella tularensis* cell in "other
+habitats" is a dash meaning no testing was conducted, carried here as
+`unassessable` and dropped rather than read as a zero. Every total the paper
+prints reproduces from its per-habitat cells, so the transcription is checked
+rather than trusted.
+
+Fitted at its own grain (27 assessable cells, one dropped), settlement minus
+non-built is **−0.0023 (95% HDI −0.0056 to −0.0000023)**, $p_{\mathrm{dir}}$
+1.00, converged at $\hat{R} = 1.00$. It is the only contrast in this work
+whose interval excludes zero — by $2.3 \times 10^{-6}$ — and the sign is
+negative, meaning detection is *lower* in settlement, the opposite of the
+urbanisation hypothesis.
+
+The exclusion is entirely one pathogen. Dropping hantavirus gives
+**+0.00016 (−0.00084 to +0.00123)**, $p_{\mathrm{dir}}$ 0.70. Hantavirus is
+9.6% positive (38/394) in farmland and forest against 0 of 90 in urban
+housing, and the field-dwelling *Apodemus agrarius* that carries HFRS in this
+region is a known field reservoir. This is a statement about one reservoir's
+habitat, not about urbanisation across pathogens (Figure S1).
+
+Two limits keep it out of the main analysis. The grain is a habitat stratum,
+not a library, so these rows cannot enter the likelihood of §Likelihood and
+must never be pooled with He or Xiang. And the non-built arm is "farmland,
+forestland, etc." as a single published bucket, so agricultural and wild are
+not separable — the same loss as Xiang's mixed pools, arriving from a
+different direction.
 
 ### Model adequacy
 
@@ -360,6 +598,17 @@ deposits, but with two to three host species per deposit after the contrast
 restriction it is too thin to carry a conclusion, and is supplementary for
 that reason.
 
+**Figure S1 — Shandong: a non-built arm, and what carries it.**
+(a) Every pathogen × habitat cell with its denominator, as animals positive
+(%) with 95% Wilson intervals; the untested cell is labelled rather than
+plotted as zero. (b) The standardized settlement-minus-non-built contrast and
+its sensitivity variants: the primary row excludes zero, and dropping
+hantavirus returns it across zero. (c) Screening effort by stratum — urban
+residential contributes 324 animal-screenings against rural residential's
+5,284, so "settlement" here is village housing more than city blocks.
+(d) Hantavirus alone, 38/394 in farmland and forest against 0/90 in urban
+housing.
+
 **Supplementary Figure 2 — Viral evolutionary structure.** Not generated.
 Neither deposit provides sequence data through the current acquisition path;
 the pipeline emits an explicit placeholder rather than an empty panel.
@@ -423,3 +672,7 @@ documented in `config/screening_candidates.yaml`.
     question — an ancillarity-sufficiency interweaving strategy (ASIS) for
     boosting MCMC efficiency. *Journal of Computational and Graphical
     Statistics* 20(3):531–570.
+13. Sun Q, Liu Y, Han Y, Liu W, Cao X, Li B, Wang X (2024). Rodent ecology and
+    etiological investigation in China: results from vector biology
+    surveillance — Shandong Province, China, 2012–2022. *China CDC Weekly*
+    6(36):911–917. doi:10.46234/ccdcw2024.193
