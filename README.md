@@ -67,8 +67,8 @@ discovery → download → harmonize → QC gates ─┬─ pass → inference �
 ## Quick start
 
 ```bash
-git clone https://github.com/aglucaci/EvoNexus.git
-cd EvoNexus
+git clone https://github.com/aglucaci/Sieve.git
+cd Sieve
 ```
 
 Then build the environment and install the package into it:

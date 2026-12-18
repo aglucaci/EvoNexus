@@ -42,7 +42,7 @@ all = ["sieve[bayes,docs,dev]"]
 sieve = "sieve.cli:main"
 
 [project.urls]
-Source = "https://github.com/aglucaci/EvoNexus"
+Source = "https://github.com/aglucaci/Sieve"
 
 # The package lives under scripts/ rather than at the repository root, so that
 # the Nextflow processes and the Python package sit side by side without the

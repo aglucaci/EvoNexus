@@ -725,13 +725,25 @@ the pipeline emits an explicit placeholder rather than an empty panel.
 
 ## Data and code availability
 
-All analysis code, gate thresholds, contrast declarations and run records are
-in the project repository. Every figure is accompanied by the source tables
-it was drawn from, under `results/<deposit>/report/tables/`. The two analysed
-deposits are public: He et al. supplementary tables mmc1/mmc2 with SRA
-RunInfo for PRJNA793740 and PRJNA795267 for per-library depth; Xiang et al.
-`OTUtable.xlsx` from the Figshare deposit, with the 12-library reconstruction
-documented in `config/screening_candidates.yaml`.
+All analysis code, gate thresholds, contrast declarations, priors and run
+records are in the project repository, https://github.com/aglucaci/Sieve.
+Every figure is accompanied by the source tables it was drawn from,
+under `results/<deposit>/report/tables/`, and every reported quantity is
+checked against those tables programmatically rather than transcribed.
+
+The three analysed deposits are public. **He et al. [8]**: supplementary
+tables mmc1 and mmc2, with SRA RunInfo for PRJNA793740 and PRJNA795267
+supplying the per-library depth the published RPM values do not carry.
+**Xiang et al. [9]**: `OTUtable.xlsx` from the Figshare deposit, with the
+12-library reconstruction documented and justified under `repair:` in
+`config/screening_candidates.yaml`. **Sun et al. [13]**: Table 1 of the
+published article, transcribed by `scripts/transcribe_shandong_table1.py`,
+whose per-habitat cells reproduce every total the paper prints; a test
+enforces that agreement.
+
+The registry of all twenty candidate datasets screened, including the
+seventeen that did not reach a model and the recorded reason for each, is in
+`config/screening_candidates.yaml`.
 
 ---
 

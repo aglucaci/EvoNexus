@@ -113,6 +113,7 @@ Weill Cornell Medicine
 4. **Author list and affiliation are placeholders** in both the manuscript and
    this letter.
 
-5. **Add a data availability statement** naming the repository URL once the
-   repository is public — it is currently `aglucaci/EvoNexus` while the
-   project is named Sieve.
+5. **Repository.** Renamed to `aglucaci/Sieve` on 2026-12-19 so the code and
+   the project share a name; the old `aglucaci/EvoNexus` URL 301-redirects and
+   git clones through it still resolve. The manuscript's data availability
+   statement names https://github.com/aglucaci/Sieve directly.
