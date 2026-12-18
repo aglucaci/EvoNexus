@@ -139,6 +139,29 @@ Xiang's HDI excludes zero by 0.0008 — about one part in eighty of its width.
 That should be reported as "excludes zero at the chosen settings", not as a
 positive finding, and the figure should not lean on it.
 
+**At converged settings it does not exclude zero.** The 500-draw/2-chain fit
+above failed every convergence gate. Re-run at the configured settings — 1000
+draws, 1000 tuning, 4 chains — **Xiang's gates pass** (M0: R̂ 1.0044, bulk ESS
+670, tail ESS 1220; M3: R̂ 1.0083, bulk 720, tail 1070) and the contrast is:
+
+| | difference | 95% HDI | p(direction) |
+|---|---|---|---|
+| 300 draws, 2 chains (not converged) | 0.0581 | −0.0091, 0.1303 | — |
+| 500 draws, 2 chains (not converged) | 0.0600 | **0.0008**, 0.1249 | 0.974 |
+| **1000 draws, 4 chains (converged)** | **0.0590** | **−0.0120, 0.1268** | **0.954** |
+
+The point estimate is stable to three decimal places across all three. The
+interval is not, and the converged one **includes zero**. The exclusion at 500
+draws was an artefact of an unconverged sampler, exactly as the 300-draw run
+suggested it might be.
+
+Taken with the prior sensitivity (tight priors give 0.0325) and the
+restrictions in 2d (overlap-only, depth-matched and drop-rare all include
+zero), the conclusion is settled: **Xiang's contrast is not distinguishable
+from zero.** Report it as an imprecise positive-leaning association — point
+estimate 0.059, roughly a doubling of detection probability, but with an
+interval that comfortably admits no difference at all.
+
 **A caution about the by-family panel as specified.** Under M3 there is a
 single habitat coefficient `beta_U`; the per-family rows are that one
 coefficient re-expressed on each family's baseline, not independent per-family
@@ -249,11 +272,17 @@ there is simply not enough there to be influential.
 
 ### 5b. Calibration
 
-Cross-validation initially failed on all five site-held-out folds with
-`EOFError` — the same dead PyMC worker pool that `--cores 1` fixes for
-fitting, except `sieve validate` had no such option. It reported
-`not_estimable`, which read as "the data cannot support this" rather than
-"the sampler died". `--cores` has been added; the folds are being re-run.
+**Generated.** Five site-held-out folds. Predicted-versus-observed tracks the
+diagonal closely across the full predicted range (He: predicted 0.003 to
+0.089 against observed 0.003 to 0.091), so the model is well calibrated out of
+sample at the site level. Brier scores across folds span 0.0151–0.0195 and
+mean log predictive density −0.0725 to −0.0918; folds 3 and 4 are the weaker
+pair on both measures.
+
+This initially failed on all five folds with `EOFError` — the same dead PyMC
+worker pool that `--cores 1` fixes for fitting, except `sieve validate` had no
+such option. It reported `not_estimable`, which read as "the data cannot
+support this" rather than "the sampler died".
 
 ### 5c. Posterior predictive checks
 
@@ -269,7 +298,8 @@ habitat contrast.
 
 ### 5d. Held-out predictive scores
 
-**Not generated.** Requires `cross_validation`, not run.
+**Generated** — see 5b; panel d plots the five folds in Brier score against
+mean log predictive density.
 
 ---
 
@@ -277,16 +307,19 @@ habitat contrast.
 
 | | max R̂ | min bulk ESS | min tail ESS | divergences | gate |
 |---|---|---|---|---|---|
-| He M0 | 1.0133 | 189 | 70 | 1 | **fail** |
-| He M3 | 1.0089 | 218 | 195 | 0 | **fail** |
-| Xiang M0 | 1.0073 | 267 | 252 | 1 | **fail** |
-| Xiang M3 | 1.0160 | 137 | 72 | 3 | **fail** |
+| He M0 (500/2) | 1.0133 | 189 | 70 | 1 | fail |
+| He M3 (500/2) | 1.0089 | 218 | 195 | 0 | fail |
+| Xiang M0 (500/2) | 1.0073 | 267 | 252 | 1 | fail |
+| Xiang M3 (500/2) | 1.0160 | 137 | 72 | 3 | fail |
+| **Xiang M0 (1000/4)** | 1.0044 | 670 | 1220 | 5 | **pass** |
+| **Xiang M3 (1000/4)** | 1.0083 | 720 | 1070 | 2 | **pass** |
+| He M0 (1000/4) | 1.0052 | 941 | 897 | 4 | **pass** |
 
-All four fail on ESS (floor 400); He M0 and Xiang M3 also fail on R̂ (ceiling
-1.01). These runs used 500 draws / 500 tune / 2 chains against configured
-defaults of 1000 / 1000 / 4. **No posterior in this draft is fit for
-publication**, and the figures should carry that on their face until the full
-runs are done.
+At the configured settings the gates pass. The reduced-setting runs failed on
+ESS (floor 400), and their intervals were correspondingly unreliable — see
+Figure 2c, where the 500-draw fit excluded zero and the converged fit does
+not. He's M3 at full settings was still running when this draft was written;
+its row above is the stale 500-draw result and must be replaced.
 
 ---
 
@@ -301,19 +334,22 @@ runs are done.
    coverage against a 30% floor, Xiang at 7 reference libraries against a floor
    of 15 and 66.2% habitat classification against 70%. No threshold was moved
    to let either through.
-4. **Where an association appears, it survives the restriction that matters.**
-   Xiang's settlement–greenspace difference is not driven by between-species
-   comparison and is not explained by sequencing effort, which runs against it.
-   It is also not separable from zero under most restrictions, and rests on 7
-   reference libraries.
+4. **The association that looked positive is not distinguishable from zero.**
+   At converged settings Xiang's settlement–greenspace difference is 0.0590
+   [−0.0120, 0.1268]. It is not driven by between-species comparison, and is
+   not explained by sequencing effort, which runs against it — both real
+   points in its favour, and both worth reporting. But the interval includes
+   zero at converged settings, under tighter priors, and under every
+   restriction, and it rests on 7 reference libraries. Report it as an
+   imprecise positive-leaning association, never as a detected difference.
 
 The honest summary is that this is a feasibility result about the available
 data, not a finding about viral ecology.
 
 ## Before any of this is used
 
-- Re-fit both at configured settings (1000 draws, 4 chains) and confirm
-  convergence gates pass.
+- ~~Re-fit both at configured settings~~ — done for Xiang (gates pass); He's
+  M3 still to finish.
 - Identify He's 13 Pareto k > 0.7 observations and show them in Figure 5a.
 - Decide whether Figure 2c needs M4/M5, or a legend saying it is one
   coefficient re-expressed.

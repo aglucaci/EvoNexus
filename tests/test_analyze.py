@@ -69,3 +69,29 @@ def test_the_report_is_quiet_when_the_gates_pass():
     text = "\n".join(report_lines(result))
     assert "QC STOP" not in text
     assert "pymc_nuts" in text
+
+
+def test_report_is_opt_in():
+    """--report adds connectivity, cross-validation and the figures.
+
+    Without it, Figures 3 and 5 are emitted as "not generated" placeholders,
+    which reads as a limitation of the data rather than a stage nobody ran.
+    """
+    import inspect
+
+    from sieve.analyze import run_analysis
+
+    params = inspect.signature(run_analysis).parameters
+    assert "report" in params
+    assert params["report"].default is False
+
+
+def test_downstream_writes_validation_not_validate():
+    """The report's ArtifactStore reads `validation/`; `validate/` costs Figure 5."""
+    import inspect
+
+    from sieve.analyze import _downstream
+
+    source = inspect.getsource(_downstream)
+    assert '"validation"' in source
+    assert '/ "validate"' not in source

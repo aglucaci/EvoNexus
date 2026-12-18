@@ -199,6 +199,18 @@ contrast once and passing it to every stage. Swap the id for
 `wuhan_shenzhen_megacities` to run the other deposit. If the deposit is not on
 disk yet it says so and names the fetch command.
 
+Add `--report` to also run connectivity, cross-validation and the figures:
+
+```bash
+sieve analyze --dataset he2022_game_animals --despite-gates --cores 1 --report
+```
+
+Figures land in `results/<dataset>/report/figures/` as PDF, SVG and PNG, with
+their source tables beside them. Figure 3 needs connectivity and Figure 5
+needs the cross-validation folds, so without `--report` both are emitted as
+"not generated" placeholders — which reads as a limitation of the data rather
+than a stage that was never run. Cross-validation is the slow part.
+
 **A failed critical gate stops the fit.** That is the pipeline's own rule —
 `on_critical_failure.stop_primary_model` — not something the wrapper invents,
 and neither built deposit currently passes it. The command exits 2, which
@@ -211,6 +223,30 @@ sieve analyze --dataset he2022_game_animals --despite-gates --cores 1
 
 The posterior is then written with the QC verdict beside it and the report
 prints `QC STOP`. Nothing about the gate changes.
+
+### Output, colour and verbosity
+
+Every command prints a banner to **stderr** with the version, the platform and
+what the invocation was pointed at, then progress as it runs. The command's
+**result is JSON on stdout and nothing else**, so the two never mix:
+
+```bash
+sieve qc --processed-dir results/he/processed --out-dir results/he/qc --dataset he2022_game_animals | jq .primary_model_allowed
+```
+
+| flag | effect |
+|---|---|
+| `-v`, `--verbose` | per-step detail on stderr |
+| `-q`, `--quiet` | no stderr at all; JSON only |
+| `--no-color` | plain text (also honours `NO_COLOR`) |
+| `--no-banner` | drop the banner, keep progress |
+
+All four are accepted on either side of the subcommand. Colour switches off by
+itself when stderr is not a terminal, so redirected logs stay clean.
+
+Progress lines are tagged by what they are: `OK`, `WARN`, `GATE` for a gate's
+verdict on the data, and `ERROR` for a genuine failure of the software. A
+`GATE` line is not an error — see the QC stop above.
 
 ### The stages separately
 

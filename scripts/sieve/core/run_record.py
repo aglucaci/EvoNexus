@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sieve.core import console
 from sieve.core.io import sha256_file, write_json
 
 _TRACKED_PACKAGES = (
@@ -113,11 +114,11 @@ class RunRecord:
     # -- messages --------------------------------------------------------
     def note(self, message: str) -> None:
         self.messages.append({"level": "info", "message": message})
-        print(f"[sieve] {message}", flush=True)
+        console.step(message)
 
     def warn(self, message: str) -> None:
         self.messages.append({"level": "warning", "message": message})
-        print(f"[sieve][WARN] {message}", file=sys.stderr, flush=True)
+        console.warn(message)
 
     def verdict(self, message: str) -> None:
         """A gate's finding about the data — not a failure of the software.
@@ -127,11 +128,11 @@ class RunRecord:
         designed outcome read as a crash, which is how it was in fact read.
         """
         self.messages.append({"level": "gate_failure", "message": message})
-        print(f"[sieve][GATE FAIL] {message}", file=sys.stderr, flush=True)
+        console.gate_fail(message)
 
     def error(self, message: str) -> None:
         self.messages.append({"level": "error", "message": message})
-        print(f"[sieve][ERROR] {message}", file=sys.stderr, flush=True)
+        console.error(message)
 
     # -- finalization ----------------------------------------------------
     def finish(self, path: str | Path, status: str = "ok") -> Path:

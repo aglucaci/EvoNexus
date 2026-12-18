@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
 
+from sieve.core import console
+
 
 def _print(result: Any) -> None:
-    print(json.dumps(result, indent=2, default=str))
+    """The command's result: JSON, on stdout, alone.
+
+    Banner, progress and warnings all go to stderr, so `sieve ... | jq` gets
+    a clean payload and no amount of ornament can corrupt it.
+    """
+    console.result(result)
 
 
 # ---------------------------------------------------------------------------
@@ -479,6 +485,7 @@ def cmd_analyze(args) -> int:
             resolution=args.resolution, draws=args.draws, tune=args.tune,
             chains=args.chains, cores=args.cores, seed=args.seed,
             engine=args.engine, despite_gates=args.despite_gates,
+            report=args.report,
         )
     except AnalyzeError as exc:
         print(f"[sieve] {exc}")
@@ -502,15 +509,41 @@ def cmd_engines(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 # parser
 # ---------------------------------------------------------------------------
+def _common_flags() -> argparse.ArgumentParser:
+    """Global presentation flags, accepted on either side of the subcommand.
+
+    `sieve --verbose qc ...` and `sieve qc --verbose ...` both work. The
+    defaults are SUPPRESS so that a flag given before the subcommand is not
+    overwritten by the subparser's own default when it is absent there.
+    """
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--verbose", "-v", action="store_true",
+                        default=argparse.SUPPRESS,
+                        help="per-step detail on stderr")
+    common.add_argument("--quiet", "-q", action="store_true",
+                        default=argparse.SUPPRESS,
+                        help="suppress all stderr output; JSON only")
+    common.add_argument("--no-color", action="store_true",
+                        default=argparse.SUPPRESS,
+                        help="disable ANSI colour (also honours NO_COLOR)")
+    common.add_argument("--no-banner", action="store_true",
+                        default=argparse.SUPPRESS,
+                        help="suppress the banner, keep progress output")
+    return common
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sieve",
         description="Sieve — reproducible virome ecology and evolution pipeline",
     )
     parser.add_argument("--version", action="store_true", help="print the version and exit")
+    _common = _common_flags()
+    for action in _common._actions:  # same flags before the subcommand
+        parser._add_action(action)
     sub = parser.add_subparsers(dest="command")
 
-    p = sub.add_parser("simulate", help="generate deterministic synthetic source data")
+    p = sub.add_parser("simulate", parents=[_common], help="generate deterministic synthetic source data")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--sites", type=int, default=12)
     p.add_argument("--libraries", type=int, default=120)
@@ -518,7 +551,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=20250101)
     p.set_defaults(func=cmd_simulate)
 
-    p = sub.add_parser("acquire", help="download sources and write the manifest and inventory")
+    p = sub.add_parser("acquire", parents=[_common], help="download sources and write the manifest and inventory")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--mode", choices=["processed_only", "raw_reads"], default="processed_only")
     p.add_argument("--offline", action="store_true")
@@ -528,12 +561,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--viruses", type=int, default=30)
     p.set_defaults(func=cmd_acquire)
 
-    p = sub.add_parser("inventory", help="inventory a raw-data directory")
+    p = sub.add_parser("inventory", parents=[_common], help="inventory a raw-data directory")
     p.add_argument("--raw-dir", required=True)
     p.add_argument("--out-dir", required=True)
     p.set_defaults(func=cmd_inventory)
 
-    p = sub.add_parser("harmonize", help="build the canonical tables")
+    p = sub.add_parser("harmonize", parents=[_common], help="build the canonical tables")
     p.add_argument("--inventory", required=True)
     p.add_argument("--raw-dir", required=True)
     p.add_argument("--out-dir", required=True)
@@ -545,7 +578,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--synthetic", action="store_true")
     p.set_defaults(func=cmd_harmonize)
 
-    p = sub.add_parser("qc", help="evaluate the mandatory data gates")
+    p = sub.add_parser("qc", parents=[_common], help="evaluate the mandatory data gates")
     p.add_argument("--processed-dir", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--synthetic", action="store_true")
@@ -555,7 +588,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "(see dataset_contrasts in config/viral_filters.yaml)")
     p.set_defaults(func=cmd_qc)
 
-    p = sub.add_parser("matrix", help="build the analysis frame and detection matrix")
+    p = sub.add_parser("matrix", parents=[_common], help="build the analysis frame and detection matrix")
     p.add_argument("--processed-dir", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--resolution", choices=["lineage", "family", "strict"], default="lineage")
@@ -565,7 +598,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "(see dataset_contrasts in config/viral_filters.yaml)")
     p.set_defaults(func=cmd_matrix)
 
-    p = sub.add_parser("bayesian", help="fit the hierarchical detection models")
+    p = sub.add_parser("bayesian", parents=[_common], help="fit the hierarchical detection models")
     p.add_argument("--frame", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--models", nargs="*", default=None)
@@ -587,7 +620,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--synthetic", action="store_true")
     p.set_defaults(func=cmd_bayesian)
 
-    p = sub.add_parser("connectivity", help="posterior cross-host connectivity")
+    p = sub.add_parser("connectivity", parents=[_common], help="posterior cross-host connectivity")
     p.add_argument("--posterior-dir", required=True)
     p.add_argument("--model", default="M3")
     p.add_argument("--frame", required=True)
@@ -598,7 +631,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--synthetic", action="store_true")
     p.set_defaults(func=cmd_connectivity)
 
-    p = sub.add_parser("evolution", help="alignment, phylogeny and selection analyses")
+    p = sub.add_parser("evolution", parents=[_common], help="alignment, phylogeny and selection analyses")
     p.add_argument("--processed-dir", required=True)
     p.add_argument("--sequences", default=None)
     p.add_argument("--out-dir", required=True)
@@ -607,7 +640,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--synthetic", action="store_true")
     p.set_defaults(func=cmd_evolution)
 
-    p = sub.add_parser("validate", help="held-out cross-validation and calibration")
+    p = sub.add_parser("validate", parents=[_common], help="held-out cross-validation and calibration")
     p.add_argument("--frame", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--posterior-dir", default=None)
@@ -623,16 +656,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--synthetic", action="store_true")
     p.set_defaults(func=cmd_validate)
 
-    p = sub.add_parser("report", help="generate figures, tables and legends")
+    p = sub.add_parser("report", parents=[_common], help="generate figures, tables and legends")
     p.add_argument("--results-dir", required=True)
     p.add_argument("--out-dir", default=None)
     p.set_defaults(func=cmd_report)
 
-    p = sub.add_parser("schema", help="print or render the canonical data dictionary")
+    p = sub.add_parser("schema", parents=[_common], help="print or render the canonical data dictionary")
     p.add_argument("--markdown", default=None, help="write Markdown to this path")
     p.set_defaults(func=cmd_schema)
 
-    p = sub.add_parser("screen",
+    p = sub.add_parser("screen", parents=[_common],
                        help="screen candidate dataset files for the three-state requirement")
     p.add_argument("paths", nargs="+", help="files or directories to screen")
     p.add_argument("--sheet", default=None,
@@ -640,7 +673,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default=None, help="directory for screening.md and screening.json")
     p.set_defaults(func=cmd_screen)
 
-    p = sub.add_parser("scan",
+    p = sub.add_parser("scan", parents=[_common],
                        help="retrieve and screen the candidate datasets in the registry")
     p.add_argument("--out", default="results/scan", help="output directory")
     p.add_argument("--only", default=None, help="comma-separated candidate names")
@@ -648,7 +681,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="screen what is already downloaded; fetch nothing")
     p.set_defaults(func=cmd_scan)
 
-    p = sub.add_parser("build-xiang",
+    p = sub.add_parser("build-xiang", parents=[_common],
                        help="build canonical tables from the Xiang et al. 2026 deposit")
     p.add_argument("deposit_dir",
                    help="directory holding supplementary_data_1.xlsx, "
@@ -657,7 +690,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="output directory for the canonical tables and diagnostics")
     p.set_defaults(func=cmd_build_xiang)
 
-    p = sub.add_parser("build-xin",
+    p = sub.add_parser("build-xin", parents=[_common],
                        help="build canonical tables from the Xin et al. 2025 deposit")
     p.add_argument("deposit_dir",
                    help="directory holding the Springer supplementary tables "
@@ -666,7 +699,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="output directory for the canonical tables and diagnostics")
     p.set_defaults(func=cmd_build_xin)
 
-    p = sub.add_parser("build-he",
+    p = sub.add_parser("build-he", parents=[_common],
                        help="build canonical tables from the He et al. 2022 deposit")
     p.add_argument("deposit_dir",
                    help="directory holding mmc1.xlsx, mmc2.xlsx and the SRA "
@@ -682,7 +715,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "to keepers and imported feed, not to the city")
     p.set_defaults(func=cmd_build_he)
 
-    p = sub.add_parser("harmonize-available",
+    p = sub.add_parser("harmonize-available", parents=[_common],
                        help="harmonize every suitable deposit found on disk")
     p.add_argument("search_dir", nargs="+",
                    help="one or more directories to search for deposits")
@@ -692,7 +725,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="also write the concatenated canonical tables")
     p.set_defaults(func=cmd_harmonize_available)
 
-    p = sub.add_parser("assess",
+    p = sub.add_parser("assess", parents=[_common],
                        help="score every registered candidate against the "
                             "project's requirements")
     p.add_argument("--registry", default="config/screening_candidates.yaml",
@@ -703,7 +736,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="print the full report as well as the summary")
     p.set_defaults(func=cmd_assess)
 
-    p = sub.add_parser("bibliography",
+    p = sub.add_parser("bibliography", parents=[_common],
                        help="write a Word study list from the screening registry")
     p.add_argument("--registry", default=None,
                    help="a screening registry YAML; one entry per candidate")
@@ -725,7 +758,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="skip all network calls; use only the registry's own fields")
     p.set_defaults(func=cmd_bibliography)
 
-    p = sub.add_parser("fetch",
+    p = sub.add_parser("fetch", parents=[_common],
                        help="download the registered deposits into a durable "
                             "directory and verify them against the lockfile")
     p.add_argument("--registry", default="config/screening_candidates.yaml",
@@ -747,7 +780,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="refuse every network call")
     p.set_defaults(func=cmd_fetch)
 
-    p = sub.add_parser("analyze",
+    p = sub.add_parser("analyze", parents=[_common],
                        help="build, gate, frame and fit one dataset in a "
                             "single run")
     p.add_argument("--dataset", required=True,
@@ -767,12 +800,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--engine", choices=["auto", "pymc_nuts", "polya_gamma_gibbs"],
                    default="auto")
+    p.add_argument("--report", action="store_true",
+                   help="also run connectivity, cross-validation and the "
+                        "figures (slower; needed for Figures 3 and 5)")
     p.add_argument("--despite-gates", action="store_true",
                    help="fit even though a critical QC gate failed; the "
                         "result is labelled and the gate is unchanged")
     p.set_defaults(func=cmd_analyze)
 
-    p = sub.add_parser("engines", help="report the available samplers and environment")
+    p = sub.add_parser("engines", parents=[_common], help="report the available samplers and environment")
     p.set_defaults(func=cmd_engines)
 
     return parser
@@ -781,6 +817,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    console.configure(
+        color=False if getattr(args, "no_color", False) else None,
+        verbose=getattr(args, "verbose", False),
+        quiet=getattr(args, "quiet", False),
+    )
+
     if getattr(args, "version", False):
         import sieve
 
@@ -789,6 +832,10 @@ def main(argv: list[str] | None = None) -> int:
     if not getattr(args, "func", None):
         parser.print_help()
         return 1
+
+    if not getattr(args, "no_banner", False):
+        console.banner(getattr(args, "command", None), console.describe_inputs(args))
+
     return int(args.func(args) or 0)
 
 

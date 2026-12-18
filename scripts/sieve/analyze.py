@@ -68,6 +68,7 @@ def run_analysis(
     seed: int | None = None,
     engine: str = "auto",
     despite_gates: bool = False,
+    report: bool = False,
     filters_config: str = "viral_filters",
 ) -> dict[str, Any]:
     """Build, gate, frame and fit one dataset under a single output root."""
@@ -148,8 +149,50 @@ def run_analysis(
                    "engine": fit.get("engine"), "out": str(root / "bayesian"),
                    "gates_passed": qc["primary_model_allowed"]})
 
+    if report:
+        _downstream(root, frame_path, cores, stages,
+                    model=(models or ["M3"])[-1])
+
     return _summary(dataset, exposed, reference, rationale, root, stages,
                     qc, matrix, fitted=True)
+
+
+def _downstream(root: Path, frame_path: Path, cores: int | None,
+                stages: list[dict[str, Any]], model: str = "M3") -> None:
+    """Connectivity, cross-validation and the figures.
+
+    Figures 3 and 5 are drawn from connectivity and cross-validation
+    respectively, and neither runs as part of a fit — so a plain `analyze`
+    produced no figures at all, and the two that depend on these stages were
+    emitted as "not generated" placeholders that read like a limitation of
+    the data rather than a step nobody had run.
+
+    The directory is `validation`, not `validate`: that is where the report's
+    ArtifactStore looks, and a mismatch here silently costs Figure 5.
+    """
+    from sieve.connectivity.compute import run_connectivity
+    from sieve.reporting.run import run_reporting
+    from sieve.validation.crossval import run_validation
+
+    for name, call, out in (
+        ("connectivity", lambda: run_connectivity(
+            posterior_dir=root / "bayesian", model=model,
+            frame_path=frame_path, out_dir=root / "connectivity"),
+         root / "connectivity"),
+        ("validation", lambda: run_validation(
+            frame_path=frame_path, out_dir=root / "validation",
+            cores=cores), root / "validation"),
+        ("report", lambda: run_reporting(
+            results_dir=root, out_dir=root / "report"), root / "report"),
+    ):
+        try:
+            result = call()
+            stages.append({"stage": name,
+                           "status": (result or {}).get("status", "ok"),
+                           "out": str(out)})
+        except Exception as exc:  # a later stage should still be attempted
+            stages.append({"stage": name, "status": "failed",
+                           "reason": f"{type(exc).__name__}: {exc}"})
 
 
 def _summary(dataset, exposed, reference, rationale, root, stages, qc, matrix,
