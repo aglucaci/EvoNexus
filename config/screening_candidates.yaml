@@ -890,3 +890,112 @@ candidates:
       only on the HEV-positive samples, so there is no matrix.
       One inconsistency, left as published: Rodentia sp. is listed as 2
       animals but carries denominators of 0/3.
+
+  # -------------------------------------------------------------------------
+  # Found 2026-12-18 by a third survey, which searched the land-use ecology
+  # literature rather than the virome literature. Both are recorded so a
+  # fourth survey does not spend its budget re-finding them.
+  # -------------------------------------------------------------------------
+  kenya_laikipia_landuse:
+    status: verified_unsuitable
+    grain: animal
+    sample_size: >-
+      884 small mammals screened by PCR against eight pathogen genera across
+      paired cropland, pastoral and conserved sites. Read from the Results.
+    assessment:
+      country: Kenya
+      region: Africa
+      unit: animal
+      response: denominator
+      habitat_arms:
+        - agricultural
+        - wild
+      host_overlap_species: 12
+      depth_source: not_applicable
+      lineages: 0          # see rejected_because: eight genera, none of them viral
+      evidence: >-
+        Full text read from PMC 2026-12-18. Counts and pathogen list taken
+        from the Results; habitat treatments from the Methods. The overlap
+        figure is the paper's own: 12 species had more than 40 individuals
+        screened and more than 10 in each of at least two habitat types.
+        Read that number with the same caution the He et al. entry needs —
+        the paper's four habitat types are conserved, cropland, pastoral and
+        wildlife-removed, so "at least two" is not the same claim as
+        "cropland and conserved specifically", and the paper does not break
+        it down further.
+    title: >-
+      Interacting effects of land use and climate on rodent-borne pathogens
+      in central Kenya
+    citation: "Young HS, et al. (2017) Phil Trans R Soc B 372(1722):20160116"
+    doi: "10.1098/rstb.2016.0116"
+    pmcid: PMC5413868
+    habitat_axis: "paired cropland / pastoral / conserved sites, by design"
+    urban_arm: false
+    wild_arm: true
+    artifacts:
+      - url: "https://dx.doi.org/10.6084/m9.figshare.c.3715207"
+        name: electronic_supplementary_material
+        note: >-
+          A figshare collection, not a file. Not retrieved; resolve it and
+          screen tables S1-S3 if this is ever revisited.
+    rejected_because: >-
+      The strongest design in the registry on every axis except the one that
+      matters most, and it is kept for that contrast.
+
+      What it has: 884 individually screened animals — ANIMAL grain, not a
+      habitat stratum — against a fixed eight-genus PCR panel, so negatives
+      are real by construction and two of the eight (Rickettsia, Babesia)
+      returned zero positives across the whole study, which is a
+      tested-and-absent record in the strictest sense. Paired sites by
+      experimental design, with a replicated wildlife-exclosure manipulation.
+
+      What rules it out: not one of the eight genera is a virus. Anaplasma,
+      Babesia, Hepatozoon, Theileria, Bartonella, Borrelia, Coxiella and
+      Rickettsia are bacteria and apicomplexan parasites. Sieve's lineage
+      eligibility is defined over mammal-associated VIRAL families in
+      config/viral_filters.yaml, so none of these cells can enter the
+      likelihood. `lineages: 0` above records the count of eligible lineages,
+      not the count of assayed taxa, which is eight.
+
+      Also against it, though either alone would be survivable: there is no
+      settlement arm at all (cropland / pastoral / conserved), so the axis is
+      agricultural versus wild, the same estimand as he2022_game_animals and
+      not the project's declared one. And Mastomys natalensis, the
+      highest-prevalence host, is "nearly exclusively found in cropland
+      systems", so the species that drives the signal is close to confounded
+      with the arm.
+
+  rats_in_the_city_preprint:
+    status: blocked
+    assessment:
+      country: multiple
+      region: global
+      unit: none
+      response: none
+      habitat_arms: []
+      depth_source: none
+      evidence: >-
+        Nothing read. Europe PMC holds the preprint record (PPR300762) but no
+        full text, and bioRxiv refuses automated retrieval.
+    title: >-
+      Rats in the city: implications for zoonotic disease risk in an
+      urbanizing world
+    citation: "Blasdell KR, Morand S, Laurance SG, Doggett SL, Hahs A, Perera D, Firth C (2021), preprint"
+    doi: "10.1101/2021.03.18.436089"
+    europepmc_id: PPR300762
+    habitat_axis: "urbanisation gradient, per the abstract"
+    urban_arm: true
+    wild_arm: unknown
+    note: >-
+      Not retrieved 2026-12-18. bioRxiv answers the full-text URL with HTTP
+      403; challenges and refusals are never worked around. Europe PMC has
+      the record but isOpenAccess = N, inPMC = N, hasPDF = N, hasSuppl = N,
+      and no PMCID, so there is no full text to fetch there either. A search
+      for a published journal version found none, five years after posting.
+
+      Worth one look if it is ever published, on the strength of the abstract
+      alone: rodent-microbe bipartite networks along an urbanisation
+      gradient implies a host x taxon matrix, which is the right shape. Note
+      that C. Firth is an author on firth2014_nyc, whose panel was bacterial
+      and protozoan; this may be the same kind of assay rather than a virome.
+      Nothing here is verified. Do not cite it, and do not plan on it.

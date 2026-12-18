@@ -293,6 +293,9 @@ def check_lineage_breadth(spec: dict[str, Any]) -> CriterionResult:
         "lineage breadth", "fail",
         f"Only {lineages} lineage(s). That supports a prevalence comparison, "
         "not a hierarchical model over lineages.",
+        # Non-blocking, so that this criterion does not by itself decide a
+        # tier. Placement still refuses tier 1 over a definite failure here;
+        # see `_place`.
         blocking_for_tier1=False,
     )
 
@@ -371,7 +374,27 @@ def _place(results: list[CriterionResult], spec: dict[str, Any]) -> tuple[str, s
         return "blocked", retrieved.detail
 
     blocking = [c for c in results if c.blocking_for_tier1]
-    if all(c.verdict == "pass" for c in blocking):
+    # A definite failure anywhere rules out tier 1, including on a criterion
+    # that is not blocking on its own. `blocking_for_tier1` governs whether an
+    # UNKNOWN holds a candidate back; it was never meant to let a known
+    # failure through. Without this, a study whose every structural criterion
+    # passes but which assays no eligible viral lineage at all was placed in
+    # tier 1 — "enters the library-level likelihood" — under the rationale
+    # "every tier-1 criterion passes explicitly". See kenya_laikipia_landuse:
+    # 884 animals, explicit denominators, paired habitat arms, 12 host species
+    # across arms, and eight assayed genera of which none is a virus.
+    definite_failures = [c for c in results if c.verdict == "fail"]
+    if not definite_failures and all(c.verdict == "pass" for c in blocking):
+        # Non-blocking criteria can still be unresolved. Saying "every
+        # criterion passes" over an unknown would overstate what was checked,
+        # and this rationale is quoted in the report a reader uses to decide.
+        open_questions = [c.name for c in results if c.verdict == "unknown"]
+        if open_questions:
+            return (
+                "tier1_primary",
+                "Every blocking tier-1 criterion passes; still unrecorded: "
+                + ", ".join(open_questions) + ".",
+            )
         return (
             "tier1_primary",
             "Every tier-1 criterion passes explicitly.",
@@ -384,7 +407,9 @@ def _place(results: list[CriterionResult], spec: dict[str, Any]) -> tuple[str, s
             "than the library.",
         )
 
-    failed = [c for c in blocking if c.verdict == "fail"]
+    # Same reasoning as the tier-1 guard above: a definite failure is a
+    # finding whether or not the criterion blocks on an unknown.
+    failed = definite_failures
     if failed:
         return "unusable", "; ".join(f"{c.name}: {c.detail}" for c in failed)
 

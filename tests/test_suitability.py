@@ -321,3 +321,54 @@ def test_the_registry_has_non_chinese_candidates():
         "fewer than five non-Chinese candidates; the geographic survey has "
         "regressed"
     )
+
+
+def test_too_few_lineages_cannot_reach_tier1():
+    """Tier 1 means "enters the library-level likelihood", and that likelihood
+    is over viral lineages. A source that assays none of them is not a tier-1
+    dataset however good its design, so a definite lineage-breadth failure
+    must block even when every other criterion passes.
+
+    The case this guards against is real: kenya_laikipia_landuse screens 884
+    individual animals against a fixed eight-genus panel with explicit
+    denominators, across paired agricultural and wild sites, with 12 host
+    species sampled in more than one habitat. Every structural criterion
+    passes. Not one of the eight genera is a virus.
+    """
+    spec = {
+        "status": "verified_suitable",
+        "title": "Structurally perfect, no viral lineages",
+        "assessment": {
+            "country": "Kenya", "region": "Africa",
+            "unit": "animal", "response": "denominator",
+            "habitat_arms": ["agricultural", "wild"],
+            "host_overlap_species": 12,
+            "depth_source": "not_applicable",
+            "lineages": 0,
+            "evidence": "x",
+        },
+    }
+    assessed = assess_candidate("probe", spec)
+    assert assessed.tier != "tier1_primary", assessed.rationale
+    assert assessed.tier == "unusable"
+    assert "lineage breadth" in assessed.rationale
+
+
+def test_a_tier1_rationale_does_not_claim_more_than_was_checked():
+    """"Every criterion passes explicitly" must not be said over an unknown."""
+    spec = {
+        "status": "verified_suitable",
+        "title": "Blocking criteria pass, lineage count unrecorded",
+        "assessment": {
+            "country": "China", "region": "East Asia",
+            "unit": "library", "response": "three_state",
+            "habitat_arms": ["settlement", "greenspace"],
+            "host_overlap_species": 2,
+            "depth_source": "published_column",
+            "evidence": "x",
+        },
+    }
+    assessed = assess_candidate("probe", spec)
+    assert assessed.tier == "tier1_primary"
+    assert "explicitly" not in assessed.rationale
+    assert "lineage breadth" in assessed.rationale
