@@ -101,21 +101,24 @@ would require M4 or M5.
 **(d)** The model ladder, which answers whether the signal is place rather
 than habitat. He: M0 -922.12, M1 -886.82, M2 -886.46, M3 -794.59. Host and
 tissue buy 35 ELPD; **site alone buys 0.4; habitat plus host-by-family buys
-91.9.** Geography does not account for the structure. Xiang: M0 -184.67,
-M3 -182.15, difference 2.52 against dse 2.19 — not distinguishable.
+91.9.** Geography does not account for the structure. Xiang: M0 -184.45,
+M3 -182.10, difference 2.35 against dse 2.20 — not distinguishable.
 
 ## Figure 4 — What could explain it away?
 
-**(a)** Every prior variant and restriction that could be fitted. **Every row
-crosses zero for both deposits.**
+**(a)** Every prior variant and restriction that could be fitted. Every
+restriction crosses zero for both deposits. **One prior variant does not:**
+Xiang under the wide prior gives 0.0840 [0.0041, 0.1629], p_direction 0.984.
+An effect that appears only under the weakest shrinkage is a statement about
+the prior, not about the data.
 
-**(b)** Overlap-only, the restriction that answers panel 2b: He 0.0066
-[-0.0097, 0.0174] over 4,851 cells against 0.0045 unrestricted; Xiang 0.0575
-[-0.0021, 0.1163] over 684 cells against 0.0590. Restricting to shared host
+**(b)** Overlap-only, the restriction that answers panel 2b: He 0.0065
+[-0.0087, 0.0202] over 4,851 cells against 0.0045 unrestricted; Xiang 0.0583
+[-0.0098, 0.1248] over 684 cells against 0.0590. Restricting to shared host
 species moves neither estimate materially.
 
-**(c)** Depth-matched: Xiang 0.0736 over 304 cells. Not explained by
-sequencing effort.
+**(c)** Depth-matched: He 0.0057 over 9,604 cells, Xiang 0.0706 over 304.
+Not explained by sequencing effort.
 
 **(d)** What could not be run. `no_pools` is **not estimable for either
 deposit**: all 239 He libraries and all 68 Xiang libraries are pools, so
@@ -129,14 +132,15 @@ chains). He M0, M1 and M3 pass; **He M2 fails on R-hat 1.0122** against the
 1.01 threshold despite clearing ESS, and is drawn in the failure colour.
 Xiang M0 and M3 pass.
 
-**(b)** Held-out calibration tracks the diagonal: He predicted 0.003-0.089
-against observed 0.003-0.091 across five site-held-out folds.
+**(b)** Held-out calibration tracks the diagonal: He predicted 0.0022-0.0888
+against observed 0.0030-0.0921 over ten bins, across five site-held-out
+folds.
 
 **(c)** Posterior predictive check — the weakest claim in the set, since it
 reproduces data the model was fit to.
 
-**(d)** Per-fold performance. He Brier 0.0151-0.0195, mean lpd -0.0725 to
--0.0918. Xiang held-out mean lpd -0.2655, Brier 0.0744, AUC 0.786.
+**(d)** Per-fold performance. He Brier 0.0151-0.0195, mean lpd -0.0722 to
+-0.0920, AUC 0.726-0.825. Xiang held-out mean lpd -0.2655, Brier 0.0744, AUC 0.786.
 
 ### The instability that is not in the figure
 

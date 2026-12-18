@@ -1,0 +1,425 @@
+# Two public viromic deposits cannot yet support a settlement-versus-wild comparison of virus detection: a pre-specified gated reanalysis
+
+**A. Lucaci**
+
+*Weill Cornell Medicine, New York, NY, USA*
+
+> **Draft status.** Every number in this manuscript is reproduced from the
+> artifacts in `results/` at commit `742ea67`. Nothing here is a released
+> estimate: both analysed deposits are stopped by a critical data gate, and
+> every posterior reported below was obtained by overriding that stop with
+> `--despite-gates`. The affiliation line and author list are placeholders.
+
+---
+
+## Abstract
+
+Whether animals living alongside people carry more detectable viruses than
+their conspecifics in unmodified habitat is a question with obvious relevance
+to spillover risk, and one that published metatranscriptomic surveys appear
+to answer. We asked whether they actually can. We specified the estimand —
+the difference in per-library virus detection probability between settlement
+and wild habitat, standardized to a common sampling population — and built a
+pipeline that refuses to estimate it unless the data can distinguish three
+states: virus detected, virus screened for and absent, and never screened at
+adequate depth. Seven pre-specified gates test that and six further
+conditions before any model is fitted. Of the deposits we could obtain, two
+reached the modelling stage. Neither holds both arms of the target contrast:
+He et al. (2022) has no settlement arm, Xiang et al. (2026) no wild arm. Each
+was therefore run on its nearest estimable contrast, and each is stopped by a
+different critical gate — He on host overlap (29% of libraries in host
+species sampled at both poles, against a 30% floor), Xiang on exposure (7
+greenspace libraries against a floor of 15). Fitted anyway, neither contrast
+is distinguishable from zero: He, agricultural minus wild, 0.0045 (95% HDI
+−0.0082 to 0.0157); Xiang, settlement minus greenspace, 0.0590 (−0.0120 to
+0.1268). An apparent exclusion of zero in the Xiang contrast proved to be an
+artefact of an unconverged sampler. We conclude that the binding constraint
+on this question is deposit design — specifically, the publication of
+per-library habitat labels and of explicit negatives — and not sample size,
+model choice, or analytical effort. We state the two changes to deposition
+practice that would remove it.
+
+---
+
+## Introduction
+
+Metatranscriptomic surveys of wild and synanthropic mammals now routinely
+report hundreds of viral lineages across hundreds of hosts, and routinely
+frame their findings in terms of human proximity. The inferential step from
+such a survey to a statement about habitat is rarely made explicit. It
+requires, at minimum, that the deposit distinguish a virus that was looked
+for and not found from a virus that was never looked for, that habitat be
+recorded at the unit the sequencing was done on, and that the same host
+species be sampled on both sides of the comparison.
+
+These are not analytical preferences. A detection matrix that records only
+positives cannot support a detection probability at all, because every
+unobserved cell is simultaneously consistent with a true negative and with an
+unscreened one; imputing zeros resolves that ambiguity by assumption rather
+than by evidence. We built the pipeline described here to make those
+requirements checkable in advance and refusable in public, rather than
+discovered during analysis and quietly accommodated.
+
+The question we set out to answer was whether virus detection probability
+differs between settlement and wild habitat. The question this manuscript
+answers is why, across the deposits currently available, that question cannot
+yet be asked.
+
+---
+
+## Methods
+
+Full specifications are in `docs/STATISTICAL_METHODS.md` and
+`docs/METHODS_DRAFT.md`; this is a summary.
+
+**Response.** The unit is a library × viral-lineage cell with three states:
+`positive`, `negative` (screened at adequate depth, not detected) and
+`unassessable` (never screened, or below the depth floor of 10⁶ effective
+reads). Unassessable cells never enter the likelihood and are never imputed
+as zeros.
+
+**Model.** A hierarchical Bayesian logistic model of detection, with
+non-centred random effects for site, host species, viral family and
+sequencing batch, and log effective depth as an offset-like covariate. Fitted
+in PyMC with NUTS [1], four chains, 1,000 warmup and 1,000 post-warmup draws,
+`target_accept` 0.9, seed 20250101. Convergence is gated at R̂ ≤ 1.01 and
+bulk and tail ESS ≥ 400, using the rank-normalized definitions of Vehtari et
+al. [2]. We fit a ladder of five nested models (M0 intercept-only through M3
+habitat plus host-by-family) and compare them by PSIS-LOO via ArviZ [3,4].
+
+**Estimand.** The contrast is not a model coefficient but a standardized
+difference in detection probability, obtained by g-computation [5,6]: the
+posterior is evaluated twice over the same reference population of cells,
+once with every library set to the exposed habitat and once to the reference,
+at a new site and a new sequencing batch. Direction is summarized by
+p_direction [7]. We report 95% highest-density intervals throughout.
+
+**Gates.** Seven gates run before any model is fitted (G1 identifiers, G2
+biological structure, G3 detection validity, G4 exposure, G5 host overlap, G6
+sample dependence, G7 viral classification), with thresholds declared in
+`config/qc_gates.yaml`. A critical gate failure stops the primary model. Each
+gate reports the metric it failed on and the bound it had to clear, so a near
+miss is distinguishable from a structural gap.
+
+**Contrast declaration.** The target estimand is settlement versus wild. A
+deposit that cannot reach it must declare its own nearest estimable pair in
+`config/viral_filters.yaml`; an undeclared dataset is an error, never a
+silent fallback. The declared pair and its rationale are carried into every
+run record.
+
+---
+
+## Results
+
+### Neither deposit holds the target contrast
+
+Two deposits reached the modelling stage (Table 1). He et al. [8] sampled
+game animals across China; its habitat axis, read from the `Living condition`
+column, is **captivity** — breeding farms against wild-caught animals — and
+it contains no settlement arm. Xiang et al. [9] sampled rodents in Wuhan and
+Shenzhen; its axis is **urbanisation**, and it contains no wild arm. The
+nearest estimable contrast in each was therefore declared per dataset:
+agricultural versus wild for He, settlement versus greenspace for Xiang.
+
+These two contrasts are not interchangeable with one another, and neither is
+a substitute for the target estimand. We report them side by side because a
+one-deposit presentation would read as a study of one system rather than as
+the feasibility comparison this is.
+
+**Table 1.** The two modelled deposits, as harmonized.
+
+| | He et al. 2022 | Xiang et al. 2026 |
+|---|---|---|
+| Declared contrast | agricultural vs wild | settlement vs greenspace |
+| What it compares | captivity | urbanisation |
+| Libraries modelled | 206 (175 / 31) | 37 (30 / 7) |
+| Cells modelled | 10,094 | 703 |
+| Viral lineage units | 49 | 19 |
+| Host species | 18 | 3 |
+| Sequencing batches | 1 | 6 |
+| Raw detection rate | 0.0187 | 0.1010 |
+| QC verdict | **STOP** (G5) | **STOP** (G4) |
+
+### Both deposits fail a critical gate, for different reasons
+
+He fails G5 (overlap): only 29.1% of habitat-classified libraries belong to
+host species sampled at both poles, against a floor of 30% — a one-point
+miss, but one that means its habitat contrast rests substantially on
+differences between host species rather than within them. Only *Erinaceus
+amurensis* and *Hystrix brachyura* appear on both sides. He also warns on G6,
+having no sequencing batch variable at all, so a batch coinciding with
+habitat could not be separated from a habitat effect.
+
+Xiang fails G4 (exposure) on two counts: 7 greenspace libraries against a
+floor of 15, and 66.2% of libraries carrying a classified habitat against a
+floor of 70%. This is not a near miss. Xiang does, however, clear G5
+comfortably — *Rattus norvegicus* and *R. tanezumi* carry 95.6% of its
+libraries — so its contrast is genuinely within-species where He's is not.
+The two deposits fail in complementary ways, and no combination of them
+repairs either: they measure different exposures.
+
+### Neither contrast is distinguishable from zero
+
+Fitted under `--despite-gates`, the standardized differences are:
+
+| Deposit | Exposed | Reference | Difference (95% HDI) | p_direction | Odds ratio (95% HDI) |
+|---|---|---|---|---|---|
+| He 2022 | 0.0222 (0.0177–0.0270) | 0.0177 (0.0074–0.0294) | **0.0045 (−0.0082, 0.0157)** | 0.782 | 1.45 (0.55, 2.59) |
+| Xiang 2026 | 0.1236 (0.0716–0.1889) | 0.0646 (0.0192–0.1186) | **0.0590 (−0.0120, 0.1268)** | 0.954 | 3.38 (0.50, 7.60) |
+
+Both intervals contain zero. The Xiang point estimate is roughly thirteen
+times He's, and its interval is roughly ten times wider; with 37 libraries
+and 703 cells, the data constrain the answer weakly enough that a
+three-and-a-half-fold odds ratio and no effect at all are both comfortably
+supported.
+
+### The one apparent positive was a sampler artefact
+
+At 500 post-warmup draws the Xiang contrast excluded zero: 0.0600 (0.0008,
+0.1249). At 300 draws and at the converged 1,000-draw setting it does not.
+The exclusion was a property of an unconverged sampler, not of the data. We
+report this because it is the single result in this project that would have
+been publishable had we stopped checking, and because the pipeline retains
+only the latest fit per model, so it cannot be shown as a figure.
+
+A second near-positive survives and should be read the same way. Among the
+prior variants, Xiang's **wide** prior (habitat coefficient σ = 2.5) yields
+0.0840 (0.0041, 0.1629), p_direction 0.984 — the one row across both deposits
+whose interval excludes zero. An effect that appears only under the weakest
+shrinkage is a statement about the prior, not about the data.
+
+### Nothing available explains the estimates away, and nothing rescues them
+
+Every restriction that could be fitted leaves both estimates crossing zero
+(Figure 4). Restricting to host species present at both poles — the
+restriction that answers He's G5 failure directly — moves neither estimate
+materially (He 0.0065, Xiang 0.0583). Depth-matching does not change the
+picture, which matters for Xiang in a specific way: its higher-detection arm
+is the **shallower** one (median effective depth 4.13 M in settlement against
+13.79 M in greenspace), so the depth confound runs against the observed
+direction rather than producing it. He's arms are comparable (18.07 M against
+20.48 M).
+
+One restriction could not be fitted at all. `no_pools` is **not estimable for
+either deposit**: all 239 He libraries and all 68 Xiang libraries are pools,
+so nothing remains. We report this in its own panel rather than letting the
+fitted rows imply coverage they do not have.
+
+### Model comparison separates place from habitat, for He only
+
+For He, PSIS-LOO orders the ladder M3 (−794.59) ≫ M2 (−886.46) ≈ M1 (−886.82)
+≫ M0 (−922.12). Host and tissue buy about 35 ELPD. **Site alone buys 0.4;
+habitat plus host-by-family buys 91.9** (dse 12.7). The structure in these
+data is therefore not simply geography. One M3 observation has Pareto k > 0.7
+and the comparison should be read with that caveat. He's M2 also fails
+convergence (R̂ 1.0122) and is not interpreted.
+
+For Xiang, M3 (−182.10) and M0 (−184.45) differ by 2.35 against a dse of
+2.20 — barely one standard error, not distinguishable. With 703 cells, the
+habitat model does not demonstrably outperform an intercept.
+
+### Model adequacy
+
+Held-out calibration tracks the diagonal for He across five site-held-out
+folds across ten bins (predicted 0.0022–0.0888 against observed
+0.0030–0.0921). Xiang's held-out
+performance is modest and honest about it: AUC 0.786, Brier 0.0744, mean
+log-predictive density −0.2655 over 703 cells. Cross-validated scores answer
+whether the model predicts detections at unseen locations; they do not
+validate the causal reading of any habitat difference.
+
+---
+
+## Discussion
+
+The result of this work is a measurement about the literature rather than
+about viruses. Two deposits that are, by the standards of the field,
+unusually complete — both publish explicit negatives, both publish
+per-library metadata — still cannot answer whether proximity to human
+settlement is associated with virus detection. One lacks a settlement arm,
+the other a wild arm, and each independently fails a pre-specified gate on
+the contrast it can form.
+
+It is worth being precise about what would and would not fix this. **More
+sequencing would not.** Neither failure is a power failure: He's G5 failure
+is about which host species were sampled where, and Xiang's G4 failure is
+about how many libraries carry a habitat label. **A different model would
+not**, for the same reason. The binding constraints are two properties of
+deposition:
+
+1. **Publish habitat at the sequencing unit.** Xiang's 66.2% habitat coverage
+   is not a sampling limitation; the labels exist per animal and are lost in
+   pooling, because libraries were pooled by species × origin × year and
+   habitat was never a pooling key. The most informative deposit we examined,
+   Xin et al. [10], fails this completely: its design placed cages in two
+   habitats at the *same* coordinates, so no spatial join can recover the
+   label, and the per-animal label is simply not published. One table from
+   those authors would make that dataset usable for the target estimand.
+
+2. **Publish the screened panel, not just the hits.** A matrix of detections
+   cannot distinguish absence from non-assessment. Both deposits here do
+   better than that, and the difference is exactly what made them analysable
+   at all.
+
+We also note a design asymmetry worth stating plainly: habitat contrasts
+drawn across host species are not the same quantity as contrasts within them.
+He's data support the former much more than the latter. Reporting a single
+habitat effect from such a design, without the overlap diagnostic, would
+attribute to habitat what is substantially a difference between badgers and
+porcupines.
+
+**Limitations.** Every posterior here was produced by overriding a stop, and
+none should be cited as an estimate of a habitat effect. He's effective depth
+is approximated from SRA post-QC spot counts rather than reproducing the
+authors' normalization. Xiang's detection matrix required a documented repair
+— 12 all-zero libraries reconstructed from the authors' own statement that 56
+of 68 libraries contained vertebrate-associated viruses — recorded in
+`config/screening_candidates.yaml` and reproducible. The family-level
+contrasts in Figure 3c are one habitat coefficient evaluated at each family's
+baseline, not independent tests, and share a single p_direction. Posterior
+predictive checks reproduce data the models were fitted to and are the
+weakest evidence in the set.
+
+**Conclusion.** The honest summary of two deposits, four model fits and
+fourteen sensitivity variants is that we do not know whether virus detection
+differs by habitat, and that the deposits available cannot tell us. We think
+that is worth publishing, because the alternative — overriding one gate,
+reporting 0.0590 with p_direction 0.954 and framing it as suggestive — was
+available at every step and would have been wrong.
+
+---
+
+## Figures
+
+**Figure 1 — The result.**
+(a) Standardized habitat contrasts for both deposits against zero. He,
+agricultural minus wild: 0.0045 (95% HDI −0.0082, 0.0157), p_direction 0.782.
+Xiang, settlement minus greenspace: 0.0590 (−0.0120, 0.1268), p_direction
+0.954. Both intervals include zero, marked by the shaded band. (b) The seven
+quality gates against each deposit. Each failing cell carries the value it
+reached and the bound it had to clear: He misses G5 by one point (29% against
+a 30% floor), Xiang misses G4 by half (7 libraries against 15). One red cell
+stops the primary model, so the estimates in (a) exist only under
+`--despite-gates`. (c) Libraries by habitat level in each deposit against the
+target estimand: He holds agricultural (175) and wild (31), Xiang settlement
+(30) and greenspace (7). No deposit holds both arms of settlement versus
+wild. (d) Cells surviving each harmonization step. He goes from 24,378 source
+cells across 239 libraries to 20,188 assessable cells across 206; Xiang from
+2,380 across 68 to 1,575 across 45, and to 703 across 37 at lineage
+resolution. Habitat labelling is the lossy step in both.
+
+**Figure 2 — Is the comparison admissible?**
+(a) Libraries per habitat level with the unclassified fraction kept visible —
+the quantity behind Xiang's G4 failure. (b) Host species by habitat pole,
+with species present at both marked. He: only *Erinaceus amurensis* and
+*Hystrix brachyura*, carrying 29.1% of libraries. Xiang: *Rattus norvegicus*
+and *R. tanezumi*, carrying 95.6%. He's contrast is therefore substantially
+between species; Xiang's is not. (c) Effective sequencing depth by habitat.
+He: agricultural 18.07 M, wild 20.48 M. Xiang: settlement 4.13 M against
+greenspace 13.79 M — the higher-detection arm is the shallower one, so depth
+cannot be generating the observed direction. (d) Site geography. He's deposit
+publishes no usable coordinates, so this panel is empty for it: a gap in the
+deposit, not a failure of the figure.
+
+**Figure 3 — How the estimate is built.**
+(a) Unadjusted per-library detection rates by habitat. (b) The same quantity
+after g-computation to a common reference population at a new site and a new
+sequencing batch. (c) The standardized contrast overall and re-expressed per
+viral family. Family rows are one habitat coefficient evaluated at each
+family's baseline, not independent tests; they share a p_direction (0.782 for
+He, 0.954 for Xiang) and the panel is annotated to say so. (d) The model
+ladder by PSIS-LOO. He: M0 −922.12, M1 −886.82, M2 −886.46, M3 −794.59; site
+alone buys 0.4 ELPD, habitat plus host-by-family buys 91.9. Xiang: M0
+−184.45, M3 −182.10, a difference of 2.35 against dse 2.20 — not
+distinguishable.
+
+**Figure 4 — What could explain it away?**
+(a) Every prior variant and restriction that could be fitted. All rows cross
+zero except Xiang's wide-prior variant (0.0840, 0.0041–0.1629), which is a
+statement about the prior rather than the data. (b) Overlap-only, the
+restriction that answers Figure 2b: He 0.0065 (−0.0087, 0.0202) over 4,851
+cells; Xiang 0.0583 (−0.0098, 0.1248) over 684 cells. Restricting to shared
+host species moves neither estimate materially. (c) Depth-matched: He 0.0057
+over 9,604 cells, Xiang 0.0706 over 304. Not explained by sequencing effort.
+(d) What could not be run: `no_pools` is not estimable for either deposit,
+since all 239 He and all 68 Xiang libraries are pools. Shown in its own panel
+so the rows above are not read as covering it.
+
+**Figure 5 — Is the model itself trustworthy?**
+(a) Convergence at the configured settings. He M0, M1 and M3 pass; He M2
+fails on R̂ 1.0122 against the 1.01 threshold despite clearing ESS, and is
+drawn in the failure colour. Xiang M0 and M3 pass. (b) Held-out calibration
+across five site-held-out folds for He, in ten bins: predicted
+0.0022–0.0888 against observed 0.0030–0.0921. (c) Posterior predictive check — the weakest claim in
+the set, since it reproduces data the model was fitted to. (d) Per-fold
+held-out performance. He Brier 0.0151–0.0195, mean lpd −0.0722 to −0.0920, AUC 0.726–0.825.
+Xiang mean lpd −0.2655, Brier 0.0744, AUC 0.786.
+
+**Supplementary Figure 1 — Cross-host connectivity.** Generated for both
+deposits, but with two to three host species per deposit after the contrast
+restriction it is too thin to carry a conclusion, and is supplementary for
+that reason.
+
+**Supplementary Figure 2 — Viral evolutionary structure.** Not generated.
+Neither deposit provides sequence data through the current acquisition path;
+the pipeline emits an explicit placeholder rather than an empty panel.
+
+---
+
+## Data and code availability
+
+All analysis code, gate thresholds, contrast declarations and run records are
+in the project repository. Every figure is accompanied by the source tables
+it was drawn from, under `results/<deposit>/report/tables/`. The two analysed
+deposits are public: He et al. supplementary tables mmc1/mmc2 with SRA
+RunInfo for PRJNA793740 and PRJNA795267 for per-library depth; Xiang et al.
+`OTUtable.xlsx` from the Figshare deposit, with the 12-library reconstruction
+documented in `config/screening_candidates.yaml`.
+
+---
+
+## References
+
+1. Abril-Pla O, Andreani V, Carroll C, Dong L, Fonnesbeck CJ, Kochurov M,
+   Kumar R, Lao J, Luhmann CC, Martin OA, Osthege M, Vieira R, Wiecki T,
+   Zinkov R (2023). PyMC: a modern, and comprehensive probabilistic
+   programming framework in Python. *PeerJ Computer Science* 9:e1516.
+   doi:10.7717/peerj-cs.1516
+2. Vehtari A, Gelman A, Simpson D, Carpenter B, Bürkner P-C (2021).
+   Rank-normalization, folding, and localization: an improved R̂ for assessing
+   convergence of MCMC. *Bayesian Analysis* 16(2):667–718.
+3. Vehtari A, Gelman A, Gabry J (2017). Practical Bayesian model evaluation
+   using leave-one-out cross-validation and WAIC. *Statistics and Computing*
+   27:1413–1432.
+4. Kumar R, Carroll C, Hartikainen A, Martin OA (2019). ArviZ: a unified
+   library for exploratory analysis of Bayesian models in Python. *Journal of
+   Open Source Software* 4(33):1143. doi:10.21105/joss.01143
+5. Robins J (1986). A new approach to causal inference in mortality studies
+   with a sustained exposure period — application to control of the healthy
+   worker survivor effect. *Mathematical Modelling* 7(9–12):1393–1512.
+   doi:10.1016/0270-0255(86)90088-6
+6. Hernán MA, Robins JM (2020). *Causal Inference: What If.* Boca Raton:
+   Chapman & Hall/CRC.
+7. Makowski D, Ben-Shachar MS, Chen SHA, Lüdecke D (2019). Indices of effect
+   existence and significance in the Bayesian framework. *Frontiers in
+   Psychology* 10:2767. doi:10.3389/fpsyg.2019.02767
+8. He W-T, Hou X, Zhao J, Sun J, He H, Si W, Wang J, Jiang Z, Yan Z, Xing G,
+   Lu M, Suchard MA, Ji X, Gong W, He B, Li J, Lemey P, Guo D, Tu C, Holmes
+   EC, Shi M, Su S (2022). Virome characterization of game animals in China
+   reveals a spectrum of emerging pathogens. *Cell* 185(7):1117–1129.e8.
+   doi:10.1016/j.cell.2022.02.014
+9. Xiang Z-f, Wang H, Yang F, et al. (2026). Metatranscriptomics reveals
+   urbanization-driven divergence in rodent viromes and zoonotic risks in
+   Chinese megacities. *Communications Biology* 9:1030.
+   doi:10.1038/s42003-026-10711-0
+10. Xin G, Wang D, Zhang X, … Deng Z, Shi M (2025). Infectome analysis of
+    small mammals in Southern China reveals pathogen ecology and emerging
+    risks. *Nature Communications* 16:11299.
+    doi:10.1038/s41467-025-66462-9
+11. Polson NG, Scott JG, Windle J (2013). Bayesian inference for logistic
+    models using Pólya-Gamma latent variables. *Journal of the American
+    Statistical Association* 108(504):1339–1349.
+12. Yu Y, Meng X-L (2011). To center or not to center: that is not the
+    question — an ancillarity-sufficiency interweaving strategy (ASIS) for
+    boosting MCMC efficiency. *Journal of Computational and Graphical
+    Statistics* 20(3):531–570.
