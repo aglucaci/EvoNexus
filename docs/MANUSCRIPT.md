@@ -361,6 +361,53 @@ screened for a lineage.** The two estimands have different denominators and
 only look alike written down; these rows are never pooled with the
 library-level likelihood.
 
+### Synthetic deposits, and what they are and are not for
+
+The finding below is that no deposit supports the target contrast. That raises
+a question the deposits cannot answer — what would one have to look like? —
+and the only way to answer it is to generate deposits whose truth is known.
+
+We therefore run the generative model forwards. A synthetic deposit is drawn
+from the likelihood above at stated parameter values, so every quantity the
+analysis estimates is set by hand before fitting. The parameters are kept in
+two groups, because they carry different authority. **Design parameters** are
+what a depositor controls: libraries per arm, how many host species and what
+fraction of libraries fall in a species sampled on both sides, sites,
+batches, sequencing depth per arm, and the fraction of the library × lineage
+grid actually screened. Conclusions about these are recommendations, and they
+are what we vary. **Generative parameters** are what nature supplies: the
+baseline detection rate $\mu$, the habitat effect $\beta_U$, the depth
+coefficient, and the scales $\sigma_{\text{lineage}}$, $\sigma_{\text{host}}$,
+$\sigma_{\text{site}}$, $\sigma_{\text{batch}}$. These are assumptions, and
+results are reported across a range of $\beta_U$ rather than at one value.
+All are recorded in `config/simulation.yaml` with the reasoning for each.
+
+Two properties matter for honesty. The ground truth is the **estimand**, not
+the coefficient: it is computed by the same g-computation given above, applied
+to the parameters that generated the data, because
+$\mathrm{logit}^{-1}(\mu + \beta_U) - \mathrm{logit}^{-1}(\mu)$ is not the
+quantity the analysis targets once random effects are present. And the
+three-state response is preserved — an unscreened synthetic cell is returned
+as missing, never as a zero — with an option for screening to depend on depth,
+since in practice it does.
+
+Two studies are run. The first fits deposits generated at a known effect and
+asks whether the posterior recovers it; this checks the estimator, and without
+it nothing else here means anything. The second sweeps the design parameters
+and records how often the analysis would detect an effect of a stated size and
+how often the gates would permit it to be reported, scoring each synthetic
+deposit by the same G4 and G5 thresholds used on the real ones.
+
+**What these runs are not.** No synthetic library, cell or arm is used to
+supply something a real deposit lacks, and no quantity derived from them is an
+estimate of a real habitat effect. Filling the missing greenspace or
+settlement arm with simulated libraries would produce exactly the number this
+study exists to withhold, and a gated pipeline whose headline result came from
+its own generator would refute itself. Synthetic artifacts are written only
+under `results/simulation/`, every row carries a `synthetic` flag, identifiers
+are prefixed so they cannot be mistaken for real ones, and a test fails if a
+synthetic column ever appears beside a real deposit's results.
+
 ## Results
 
 ### Neither deposit holds the target contrast

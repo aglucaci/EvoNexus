@@ -1,0 +1,84 @@
+# Sieve — synthetic deposit parameters for the design analysis.
+#
+# WHAT THIS IS FOR
+#
+# No public deposit holds both arms of the settlement-versus-wild contrast at
+# library grain. That is the finding of this study, and it is not repaired by
+# simulation: synthetic libraries are not observations, and nothing generated
+# from this file may be reported as an estimate of a real habitat effect.
+#
+# What simulation can do is answer the question the finding raises. If the
+# deposits cannot support the comparison, what would a deposit have to look
+# like? That question is about design, it has a numerical answer, and the only
+# way to get it is to generate deposits whose truth is known and see when the
+# analysis recovers it.
+#
+# Two parameter groups are kept apart because they carry different authority:
+#
+#   DESIGN parameters are things a depositor chooses. Conclusions about them
+#   are recommendations, and they are what the sweep varies.
+#
+#   GENERATIVE parameters are things nature supplies. They are assumptions.
+#   Results are reported across a range of them, never at one favoured value,
+#   because picking the value that gives a good answer is how a power analysis
+#   becomes an advertisement.
+
+schema_version: 1
+
+# Thresholds mirrored from config/qc_gates.yaml so the sweep scores a
+# synthetic deposit by the same rules a real one is scored by. If the gate
+# config changes, a test fails until these are brought back into line.
+gate_mirror:
+  min_libraries_per_pole: 15      # G4 min_libraries_per_habitat
+  min_overlap_fraction: 0.30      # G5 min_overlap_library_fraction
+
+# ---------------------------------------------------------------------------
+# Study 1 — does the estimator recover a known effect?
+# ---------------------------------------------------------------------------
+# Fixed at the shape of He et al. (206 libraries, 49 lineages, 18 hosts), the
+# largest deposit that reached a model, so the answer is about an achievable
+# study rather than an ideal one.
+recovery:
+  base:
+    n_libraries: 206
+    n_lineages: 49
+    n_hosts: 18
+    host_overlap: 0.60
+    n_sites: 12
+    n_batches: 4
+    frac_exposed: 0.5
+    screening_completeness: 1.0
+    mu: -4.85
+    sigma_lineage: 1.10
+    sigma_host: 0.55
+    sigma_site: 0.30
+    sigma_batch: 0.20
+    gamma_depth: 0.15
+  # Zero is included deliberately: an estimator that never covers zero when
+  # the truth is zero is worse than useless for a feasibility study.
+  beta_U_grid: [0.0, 0.35, 0.70]
+
+# ---------------------------------------------------------------------------
+# Study 2 — what would a deposit need?
+# ---------------------------------------------------------------------------
+design:
+  base:
+    n_lineages: 25        # trimmed: the design question is about libraries and overlap
+    n_hosts: 18
+    n_sites: 12
+    n_batches: 4
+    screening_completeness: 1.0
+    mu: -4.85
+    sigma_lineage: 1.10
+    sigma_host: 0.55
+    sigma_site: 0.30
+    sigma_batch: 0.20
+    gamma_depth: 0.15
+  # Spanning what exists today and what would be needed. Xiang's smaller arm
+  # holds 7 libraries; He's smaller arm holds 83.
+  libraries_per_arm_grid: [15, 30, 60, 120]
+  # 0.29 is He's realised overlap, which fails G5 by a hair.
+  host_overlap_grid: [0.29, 0.50, 0.80]
+  # 0.35 on the logit is near the OR of 1.45 estimated from He; 0.70 is a
+  # roughly doubled odds. Zero anchors the false-positive rate.
+  beta_U_grid: [0.0, 0.35, 0.70]
