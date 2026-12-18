@@ -37,6 +37,26 @@ _CODES = {
 
 _STATE = {"color": None, "verbose": False, "quiet": False}
 
+# The logo in text: the mark on the left, the wordmark on the right.
+# The mark is assets/sieve-logo.svg -- many pale particles enter at the top,
+# three successive meshes take most of them, and one saturated particle comes
+# out the bottom. Each row carries its own style, so the meshes read as mesh
+# and the survivor stands out the way it does in the logo.
+#
+# Pure ASCII on purpose: the banner is the first thing printed, often into a
+# log or a terminal whose encoding we do not control.
+LOGO: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("   .   o   .   o   .  ", "    ___ _",                        ("grey",)),
+    ("     o   .   o   .    ", "   / __(_)_____   _____",          ("grey",)),
+    ("  ===  ===  ===  ===  ", "   \\__ \\ |/ _ \\ \\ / / _ \\",       ("cyan",)),
+    ("      o   .   o       ", "   ___) | |  __/\\ V /  __/",       ("grey",)),
+    ("    ===  ===  ===     ", "  |____/_|\\___| \\_/ \\___|",       ("cyan",)),
+    ("        .   o         ", "",                                 ("grey",)),
+    ("       ===  ===       ", "",                                 ("cyan",)),
+    ("         (*)          ", "",                                 ("yellow", "bold")),
+)
+
+# Kept for anything that still wants the plain wordmark.
 BANNER = r"""
    ___ _
   / __(_)_____   _____
@@ -88,9 +108,12 @@ def banner(command: str | None = None, inputs: dict[str, Any] | None = None) -> 
     """The banner, the version, and what this invocation was pointed at."""
     if _STATE["quiet"]:
         return
-    for line in BANNER.strip("\n").splitlines():
-        _emit(paint(line, "cyan", "bold"))
-    _emit(paint("  reproducible virome ecology and evolution", "dim"))
+    for mark, word, styles in LOGO:
+        line = paint(mark, *styles)
+        if word:
+            line += paint(word, "cyan", "bold")
+        _emit(line)
+    _emit(paint("  Bayesian inference of viral host sharing", "dim"))
     _emit("")
 
     meta = {
@@ -180,9 +203,15 @@ def warn(message: str) -> None:
     _emit(f"  {paint('WARN', 'yellow', 'bold')} {message}")
 
 
-def gate_fail(message: str) -> None:
-    """A gate's finding about the data, not a failure of the software."""
+def gate_fail(message: str, reasons: list[str] | None = None) -> None:
+    """A gate's finding about the data, not a failure of the software.
+
+    Each reason gets its own line: a gate can fail on several counts, and
+    running them together hid every reason after the first.
+    """
     _emit(f"  {paint('GATE', 'magenta', 'bold')} {paint(message, 'magenta')}")
+    for reason in reasons or []:
+        _emit(paint(f"         - {reason}", "magenta"))
 
 
 def error(message: str) -> None:

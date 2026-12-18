@@ -120,15 +120,19 @@ class RunRecord:
         self.messages.append({"level": "warning", "message": message})
         console.warn(message)
 
-    def verdict(self, message: str) -> None:
+    def verdict(self, message: str,
+                reasons: list[str] | None = None) -> None:
         """A gate's finding about the data — not a failure of the software.
 
         A QC gate that fails is the pipeline working: it has measured the
         deposit and found it wanting. Printing that as [ERROR] made a correct,
         designed outcome read as a crash, which is how it was in fact read.
         """
-        self.messages.append({"level": "gate_failure", "message": message})
-        console.gate_fail(message)
+        entry = {"level": "gate_failure", "message": message}
+        if reasons:
+            entry["reasons"] = list(reasons)
+        self.messages.append(entry)
+        console.gate_fail(message, reasons)
 
     def error(self, message: str) -> None:
         self.messages.append({"level": "error", "message": message})

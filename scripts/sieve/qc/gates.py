@@ -109,7 +109,8 @@ def _gate_g1(t: Tables, th: dict[str, Any],
     failures = []
     if metrics["orphan_detection_fraction"] > th.get("max_orphan_detection_fraction", 0.0):
         failures.append(
-            f"{orphan_det} detection cells reference an unknown library or lineage"
+            f"{orphan_det} detection cells reference an unknown library or lineage, "
+            "so they cannot be placed in the analysis frame"
         )
     if metrics["libraries_without_host_fraction"] > th.get("max_library_without_host_fraction", 0.02):
         failures.append(f"{lib_no_host} libraries have no resolvable source pool or animal")
@@ -174,7 +175,8 @@ def _gate_g3(t: Tables, th: dict[str, Any],
     if metrics["unassessable_fraction"] > th.get("max_unassessable_fraction", 0.4):
         failures.append(
             f"{metrics['unassessable_fraction']:.1%} of cells are unassessable "
-            "(not screened against the common panel, or below the depth floor)"
+            "(not screened against the common panel, or below the depth floor); "
+            "they are dropped rather than counted as absences"
         )
     return metrics, failures
 
@@ -208,13 +210,17 @@ def _gate_g4(t: Tables, th: dict[str, Any],
     failures = []
     if metrics["known_habitat_fraction"] < th.get("min_known_habitat_library_fraction", 0.7):
         failures.append(
-            f"only {metrics['known_habitat_fraction']:.1%} of libraries have a classified habitat"
+            f"only {metrics['known_habitat_fraction']:.1%} of libraries have a "
+            f"classified habitat (floor "
+            f"{th.get('min_known_habitat_fraction', 0.7):.0%}); the rest cannot enter "
+            "the contrast at all"
         )
     for level in contrast:
         if per_habitat.get(level, 0) < th.get("min_libraries_per_habitat", 15):
             failures.append(
                 f"{per_habitat.get(level, 0)} libraries in habitat '{level}' "
-                f"(minimum {th.get('min_libraries_per_habitat', 15)})"
+                f"(minimum {th.get('min_libraries_per_habitat', 15)}); that pole is "
+                "too thin to estimate a detection probability for"
             )
         if sites_per_habitat.get(level, 0) < th.get("min_sites_per_habitat", 3):
             failures.append(
@@ -261,8 +267,11 @@ def _gate_g5(t: Tables, th: dict[str, Any],
         )
     if metrics["overlap_library_fraction"] < th.get("min_overlap_library_fraction", 0.3):
         failures.append(
-            f"only {metrics['overlap_library_fraction']:.1%} of habitat-classified libraries "
-            "belong to overlap-supported host species"
+            f"only {metrics['overlap_library_fraction']:.1%} of habitat-classified "
+            f"libraries belong to host species sampled at both poles "
+            f"(floor {th.get('min_overlap_library_fraction', 0.3):.0%}); most of the "
+            "contrast would come from comparing different host species rather than "
+            "the same species across habitats"
         )
     return metrics, failures
 
@@ -291,7 +300,11 @@ def _gate_g6(t: Tables, th: dict[str, Any],
             "include a pool-level grouping term or these libraries are not independent"
         )
     if th.get("require_batch_variable", True) and not has_batch:
-        failures.append("no sequencing batch variable is available to absorb run-level effects")
+        failures.append(
+            "no sequencing batch variable is available to absorb run-level effects; "
+            "a batch that happened to coincide with habitat could not be told apart "
+            "from a habitat effect"
+        )
     return metrics, failures
 
 
@@ -325,7 +338,8 @@ def _gate_g7(t: Tables, th: dict[str, Any],
         failures.append(f"only {eligible} eligible mammal-associated lineages after curation")
     if metrics["unclassified_fraction"] > th.get("max_unclassified_fraction", 0.5):
         failures.append(
-            f"{metrics['unclassified_fraction']:.1%} of lineages have no family assignment"
+            f"{metrics['unclassified_fraction']:.1%} of lineages have no family "
+            "assignment, so they cannot carry a family-level term"
         )
     return metrics, failures
 

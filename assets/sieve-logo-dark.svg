@@ -67,10 +67,7 @@
           font-family="Charter, Georgia, 'Iowan Old Style', 'Times New Roman', serif"
           font-size="98" font-weight="600" letter-spacing="-1" fill="#DCEBEE">Sieve</text>
     <line x1="4" y1="146" x2="392" y2="146" stroke="#2E4D55" stroke-width="2"/>
-    <text x="4" y="179"
-          font-family="'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace"
-          font-size="21" letter-spacing="0.5" fill="#86B8C1">what survives standardization</text>
-    <text x="4" y="210"
+        <text x="4" y="181"
           font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
           font-size="20" fill="#9BB4BB">Bayesian inference of viral host sharing</text>
   </g>
