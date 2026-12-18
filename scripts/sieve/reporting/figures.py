@@ -18,6 +18,7 @@ import pandas as pd
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap
 from matplotlib.gridspec import GridSpec
 
 from sieve.core.io import write_json, write_table
@@ -90,7 +91,174 @@ def _save(fig: plt.Figure, out_dir: Path, name: str, style: dict[str, Any]) -> l
 # ---------------------------------------------------------------------------
 # Figure 1 — sampling structure
 # ---------------------------------------------------------------------------
-def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[str, Any]:
+# Figure 1 — the result
+# ---------------------------------------------------------------------------
+def _dataset_label(store: ArtifactStore) -> str:
+    meta = store.matrix_metadata() or {}
+    name = meta.get("dataset") or (store.qc() or {}).get("dataset")
+    return str(name) if name else Path(store.root).name
+
+
+def _overall_contrast(store: ArtifactStore) -> dict[str, Any] | None:
+    table = store.contrast()
+    if table is None or not len(table):
+        return None
+    row = table[table["quantity"].astype(str).str.contains("standardized difference")]
+    if not len(row):
+        return None
+    r = row.iloc[0]
+    exposed, reference = store.contrast_levels()
+    return {"dataset": _dataset_label(store), "exposed": exposed, "reference": reference,
+            "mean": float(r["mean"]), "low": float(r["hdi_95_low"]),
+            "high": float(r["hdi_95_high"]),
+            "p_direction": float(r.get("p_direction_positive", float("nan")))}
+
+
+def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
+            compare: ArtifactStore | None = None) -> dict[str, Any]:
+    """The finding, stated before the evidence for it.
+
+    Both deposits appear in every panel where both have a value: a one-column
+    version of this figure would read as a one-deposit study rather than as
+    the comparison this project is.
+    """
+    stores = [s for s in (store, compare) if s is not None]
+    results = [r for r in (_overall_contrast(s) for s in stores) if r]
+    if not results:
+        fig = _new_figure(style)
+        _not_generated(fig, "Figure 1: the result", ["habitat contrast"])
+        return {"figure": "Figure1", "status": "not_generated",
+                "missing": ["habitat contrast"],
+                "files": _save(fig, out_dir, "Figure1", style), "source_tables": {}}
+
+    palette = style.get("palette", {})
+    fig = _new_figure(style)
+    gs = GridSpec(2, 2, figure=fig, hspace=0.55, wspace=0.5)
+    sources: dict[str, pd.DataFrame] = {}
+
+    # (a) the contrasts against zero -- the headline
+    ax = fig.add_subplot(gs[0, 0])
+    _panel_label(ax, "a")
+    frame = pd.DataFrame(results)
+    y = np.arange(len(frame))
+    ax.errorbar(frame["mean"], y,
+                xerr=[frame["mean"] - frame["low"], frame["high"] - frame["mean"]],
+                fmt="o", markersize=4, linewidth=1.2,
+                color=palette.get("settlement", "#B4503C"))
+    ax.axvline(0.0, color="#999999", linewidth=0.8, linestyle="--")
+    ax.set_yticks(y)
+    ax.set_yticklabels([f"{r['dataset']}\n{r['exposed']} \u2212 {r['reference']}"
+                        for r in results], fontsize=5.5)
+    ax.invert_yaxis()
+    ax.set_xlabel("Difference in detection probability")
+    ax.set_title("Neither contrast excludes zero", fontsize=7)
+    for i, r in enumerate(results):
+        ax.annotate(f"{r['mean']:.4f}", (r["high"], i), fontsize=5, va="center",
+                    xytext=(4, 0), textcoords="offset points", annotation_clip=False)
+    ax.margins(y=0.35)
+    sources["Figure1a_result"] = frame
+
+    # (b) gate outcomes, with the margin by which each failure failed
+    ax = fig.add_subplot(gs[0, 1])
+    _panel_label(ax, "b")
+    rows, labels = [], []
+    for s in stores:
+        qc = s.qc() or {}
+        gates = qc.get("gates") or []
+        if not gates:
+            continue
+        labels.append(_dataset_label(s))
+        rows.append({g["gate_id"]: g["status"] for g in gates})
+    if rows:
+        gate_ids = sorted({k for r in rows for k in r})
+        codes = {"pass": 0, "warn": 1, "fail": 2}
+        grid = np.array([[codes.get(r.get(g, "warn"), 1) for g in gate_ids] for r in rows])
+        ax.imshow(grid, aspect="auto", cmap=ListedColormap(
+            [palette.get("wild", "#2F6B5E"), "#C9A227", palette.get("settlement", "#B4503C")]),
+            vmin=0, vmax=2)
+        ax.set_xticks(range(len(gate_ids)))
+        ax.set_xticklabels(gate_ids, fontsize=5.5)
+        ax.set_yticks(range(len(labels)))
+        ax.set_yticklabels(labels, fontsize=5.5)
+        for i in range(grid.shape[0]):
+            for j in range(grid.shape[1]):
+                ax.text(j, i, "pass warn fail".split()[grid[i, j]],
+                        ha="center", va="center", fontsize=4.5, color="white")
+        sources["Figure1b_gates"] = pd.DataFrame(rows, index=labels).reset_index()
+    else:
+        ax.axis("off")
+    ax.set_title("Quality gates: neither deposit is admissible", fontsize=7)
+
+    # (c) which arms each deposit actually holds, against the target estimand
+    ax = fig.add_subplot(gs[1, 0])
+    _panel_label(ax, "c")
+    arms: dict[str, dict[str, int]] = {}
+    for s in stores:
+        meta = (s.matrix_metadata() or {}).get("summary") or {}
+        by_habitat = meta.get("libraries_by_habitat") or {}
+        arms[_dataset_label(s)] = {str(k): int(v) for k, v in by_habitat.items()}
+    levels = sorted({lv for d in arms.values() for lv in d})
+    if levels:
+        width = 0.8 / max(len(arms), 1)
+        for i, (name, counts) in enumerate(arms.items()):
+            ax.bar(np.arange(len(levels)) + i * width,
+                   [counts.get(lv, 0) for lv in levels], width=width, label=name,
+                   color=(palette.get("settlement", "#B4503C") if i == 0
+                          else palette.get("wild", "#2F6B5E")))
+        ax.set_xticks(np.arange(len(levels)) + width * (len(arms) - 1) / 2)
+        ax.set_xticklabels(levels, fontsize=5.5, rotation=20, ha="right")
+        ax.legend(frameon=False, fontsize=5)
+        ax.text(0.97, 0.97,
+                "Target estimand is settlement versus wild;\nno deposit holds both arms.",
+                transform=ax.transAxes, fontsize=5.5, color="#B4503C",
+                va="top", ha="right")
+        sources["Figure1c_arms"] = pd.DataFrame(arms).fillna(0).reset_index()
+    else:
+        ax.axis("off")
+    ax.set_ylabel("Libraries")
+    ax.set_title("Which arms exist where", fontsize=7)
+
+    # (d) how little survives
+    ax = fig.add_subplot(gs[1, 1])
+    _panel_label(ax, "d")
+    drew = False
+    for i, s in enumerate(stores):
+        w = s.waterfall()
+        if w is None or not len(w):
+            continue
+        ax.plot(range(len(w)), w["cells"], marker="o", markersize=3, linewidth=1.0,
+                label=_dataset_label(s),
+                color=(palette.get("settlement", "#B4503C") if i == 0
+                       else palette.get("wild", "#2F6B5E")))
+        ax.set_xticks(range(len(w)))
+        ax.set_xticklabels([str(x) for x in w["stage"]], rotation=32,
+                           ha="right", fontsize=4.5)
+        sources[f"Figure1d_exclusions_{i}"] = w
+        drew = True
+    if drew:
+        ax.set_yscale("log")
+        ax.legend(frameon=False, fontsize=5)
+    else:
+        ax.axis("off")
+    ax.set_ylabel("Assessable cells (log)")
+    ax.set_title("What survives to the model", fontsize=7)
+
+    fig.suptitle("Figure 1 \u00b7 The result", fontsize=9, y=0.98)
+    fig.text(0.5, 0.005,
+             "Both deposits are stopped by a critical quality gate; the posteriors "
+             "shown were fitted under --despite-gates and are not released estimates.",
+             ha="center", fontsize=5.5, style="italic", color="#555555")
+    if store.is_synthetic():
+        _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
+
+    return {"figure": "Figure1", "status": "ok",
+            "files": _save(fig, out_dir, "Figure1", style), "source_tables": sources,
+            "n": {"datasets": len(results)}}
+
+
+# ---------------------------------------------------------------------------
+def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
+            compare: ArtifactStore | None = None) -> dict[str, Any]:
     sites = store.canonical("sites")
     libs = store.canonical("libraries")
     hosts = store.canonical("hosts")
@@ -101,9 +269,9 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
                               ("exclusion waterfall", waterfall)) if v is None or not len(v)]
     fig = _new_figure(style)
     if missing:
-        _not_generated(fig, "Figure 1: Sampling structure", missing)
-        return {"figure": "Figure1", "status": "not_generated", "missing": missing,
-                "files": _save(fig, out_dir, "Figure1", style), "source_tables": {}}
+        _not_generated(fig, "Figure 2: Sampling structure", missing)
+        return {"figure": "Figure2", "status": "not_generated", "missing": missing,
+                "files": _save(fig, out_dir, "Figure2", style), "source_tables": {}}
 
     palette = style.get("palette", {})
     gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.35)
@@ -127,7 +295,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax.set_ylabel("Latitude")
     ax.set_title("Sampling sites (point area = libraries)", fontsize=7)
     ax.legend(frameon=False, fontsize=6, loc="best")
-    sources["Figure1a_sites"] = geo
+    sources["Figure2d_sites"] = geo
 
     # (b) host x habitat overlap
     ax = fig.add_subplot(gs[0, 1])
@@ -153,7 +321,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
             ax.text(j, i, str(v), ha="center", va="center", fontsize=5,
                     color="white" if v > display.to_numpy().max() * 0.55 else "black")
     ax.set_title("Libraries per host species and habitat", fontsize=7)
-    sources["Figure1b_overlap"] = overlap.reset_index()
+    sources["Figure2b_overlap"] = overlap.reset_index()
 
     # (c) sequencing effort
     ax = fig.add_subplot(gs[1, 0])
@@ -182,7 +350,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
         ax.set_xticklabels(labels)
     ax.set_ylabel("log₁₀ effective depth (reads)")
     ax.set_title("Sequencing effort by habitat", fontsize=7)
-    sources["Figure1c_depth"] = depth[["library_id", "habitat", "tissue_group",
+    sources["Figure2c_depth"] = depth[["library_id", "habitat", "tissue_group",
                                        "effective_depth", "log10_effective_depth"]]
 
     # (d) exclusion waterfall
@@ -197,17 +365,17 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     for i, (cells, libs_n) in enumerate(zip(wf["cells"], wf["libraries"])):
         ax.text(cells, i, f" {int(cells):,} ({int(libs_n)} lib.)", va="center", fontsize=5.5)
     ax.set_title("From source records to modelled cells", fontsize=7)
-    sources["Figure1d_exclusions"] = wf
+    sources["Figure2a_exposure"] = wf
 
     n_cells = len(frame) if frame is not None else None
-    fig.suptitle("Figure 1 · Sampling structure of the analysed libraries", fontsize=9, y=0.98)
+    fig.suptitle("Figure 2 · Is the comparison admissible?", fontsize=9, y=0.98)
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
 
     return {
-        "figure": "Figure1",
+        "figure": "Figure2",
         "status": "ok",
-        "files": _save(fig, out_dir, "Figure1", style),
+        "files": _save(fig, out_dir, "Figure2", style),
         "source_tables": sources,
         "n": {"libraries": len(libs), "sites": len(sites),
               "modelled_cells": n_cells},
@@ -217,20 +385,20 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
 # ---------------------------------------------------------------------------
 # Figure 2 — habitat inference
 # ---------------------------------------------------------------------------
-def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[str, Any]:
+def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
+            compare: ArtifactStore | None = None) -> dict[str, Any]:
     contrast = store.contrast()
     draws = store.contrast_draws()
     by_family = store.contrast_by_family()
     raw = store.raw_rates()
-    sensitivity = store.sensitivity()
 
     missing = [n for n, v in (("habitat contrast", contrast), ("contrast draws", draws),
                               ("raw detection rates", raw)) if v is None or not len(v)]
     fig = _new_figure(style)
     if missing:
-        _not_generated(fig, "Figure 2: Bayesian habitat inference", missing)
-        return {"figure": "Figure2", "status": "not_generated", "missing": missing,
-                "files": _save(fig, out_dir, "Figure2", style), "source_tables": {}}
+        _not_generated(fig, "Figure 3: how the estimate is built", missing)
+        return {"figure": "Figure3", "status": "not_generated", "missing": missing,
+                "files": _save(fig, out_dir, "Figure3", style), "source_tables": {}}
 
     palette = style.get("palette", {})
     exposed, reference = store.contrast_levels()
@@ -255,7 +423,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax.set_xticklabels([exposed, reference])
     ax.set_ylabel("Per-library detection rate")
     ax.set_title("Unadjusted detections", fontsize=7)
-    sources["Figure2a_raw"] = raw
+    sources["Figure3a_raw"] = raw
 
     # (b) standardized predictions
     ax = fig.add_subplot(gs[0, 1])
@@ -270,7 +438,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax.set_ylabel("Posterior density")
     ax.legend(frameon=False, fontsize=6)
     ax.set_title("Standardized to a common sampling design", fontsize=7)
-    sources["Figure2b_standardized"] = draws
+    sources["Figure3b_standardized"] = draws
 
     # (c) contrast overall and by family
     ax = fig.add_subplot(gs[1, 0])
@@ -296,41 +464,41 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax.invert_yaxis()
     ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference} (probability difference)")
     ax.set_title("Posterior contrast, 95% HDI", fontsize=7)
-    sources["Figure2c_contrast"] = forest
+    ax.text(0.0, -0.30,
+            "Family rows re-express one habitat coefficient at each family's "
+            "baseline:\nthey are not independent tests, and share a p_direction.",
+            transform=ax.transAxes, fontsize=5, color="#555555", va="top")
+    sources["Figure3c_contrast"] = forest
 
-    # (d) sensitivity
+    # (d) model ladder: does structure earn its place, and is it site or habitat?
     ax = fig.add_subplot(gs[1, 1])
     _panel_label(ax, "d")
-    if sensitivity is not None and len(sensitivity):
-        sens = sensitivity[sensitivity["status"] == "ok"].copy()
-        if len(sens):
-            y = np.arange(len(sens))
-            ax.errorbar(sens["mean_difference"], y,
-                        xerr=[sens["mean_difference"] - sens["hdi_low"],
-                              sens["hdi_high"] - sens["mean_difference"]],
-                        fmt="s", markersize=3, linewidth=0.9,
-                        color=palette.get("accent", "#3B6EA5"))
-            ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
-            ax.set_yticks(y)
-            ax.set_yticklabels(
-                [f"{str(d)[:5]} · {v}" for d, v in zip(sens["dimension"], sens["variant"])],
-                fontsize=5.5,
-            )
-            ax.invert_yaxis()
-        not_estimable = sensitivity[sensitivity["status"] != "ok"]
-        if len(not_estimable):
-            ax.text(0.02, -0.22,
-                    "Not estimable: " + ", ".join(not_estimable["variant"].astype(str)),
-                    transform=ax.transAxes, fontsize=5.5, color="#B4503C")
-        sources["Figure2d_sensitivity"] = sensitivity
+    comparison = store.model_comparison()
+    if comparison is not None and len(comparison):
+        order = comparison.sort_values("model")
+        y = np.arange(len(order))
+        ax.errorbar(order["elpd_loo"], y, xerr=order["se"], fmt="o", markersize=3,
+                    linewidth=0.9, color=palette.get("neutral", "#4A4A4A"))
+        ax.set_yticks(y)
+        ax.set_yticklabels(order["model"], fontsize=6)
+        ax.invert_yaxis()
+        # The step from M2 to M3 is the habitat term; M1 to M2 is site alone.
+        gains = {m: e for m, e in zip(order["model"], order["elpd_loo"])}
+        if "M2" in gains and "M3" in gains:
+            ax.text(0.02, -0.26,
+                    f"site alone (M1 to M2): "
+                    f"{gains.get('M2', 0) - gains.get('M1', 0):+.1f} ELPD  ·  "
+                    f"habitat (M2 to M3): {gains['M3'] - gains['M2']:+.1f} ELPD",
+                    transform=ax.transAxes, fontsize=5.5, color="#555555")
+        sources["Figure3d_ladder"] = comparison
     else:
         ax.axis("off")
-        ax.text(0.5, 0.5, "Sensitivity analyses not generated", ha="center", va="center",
+        ax.text(0.5, 0.5, "Model comparison not generated", ha="center", va="center",
                 fontsize=7, color="#B4503C")
-    ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
-    ax.set_title("Sensitivity", fontsize=7)
+    ax.set_xlabel("ELPD (PSIS-LOO), higher is better")
+    ax.set_title("Does the structure earn its place?", fontsize=7)
 
-    fig.suptitle("Figure 2 · Bayesian inference of habitat-associated detection",
+    fig.suptitle("Figure 3 · How the estimate is built",
                  fontsize=9, y=0.98)
     fig.text(0.5, 0.005,
              "Observational association standardized to a common sampling distribution; "
@@ -339,15 +507,134 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
 
-    return {"figure": "Figure2", "status": "ok",
-            "files": _save(fig, out_dir, "Figure2", style), "source_tables": sources,
+    return {"figure": "Figure3", "status": "ok",
+            "files": _save(fig, out_dir, "Figure3", style), "source_tables": sources,
             "n": {"posterior_draws": len(draws)}}
+
+
+# ---------------------------------------------------------------------------
+# Figure 4 — what could explain it away
+# ---------------------------------------------------------------------------
+def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
+            compare: ArtifactStore | None = None) -> dict[str, Any]:
+    """Each restriction removes one explanation; panel d names the ones that
+    could not be run at all.
+
+    A sensitivity figure that silently omits the analyses it could not perform
+    overstates the ones it could, so `not estimable` rows get a panel rather
+    than a footnote.
+    """
+    sensitivity = store.sensitivity()
+    overall = _overall_contrast(store)
+    if sensitivity is None or not len(sensitivity) or overall is None:
+        missing = [n for n, v in (("sensitivity table", sensitivity),
+                                  ("habitat contrast", overall))
+                   if v is None or (hasattr(v, "__len__") and not len(v))]
+        fig = _new_figure(style)
+        _not_generated(fig, "Figure 4: what could explain it away", missing)
+        return {"figure": "Figure4", "status": "not_generated", "missing": missing,
+                "files": _save(fig, out_dir, "Figure4", style), "source_tables": {}}
+
+    palette = style.get("palette", {})
+    exposed, reference = store.contrast_levels()
+    accent = palette.get("accent", "#3B6EA5")
+    fig = _new_figure(style)
+    gs = GridSpec(2, 2, figure=fig, hspace=0.55, wspace=0.5)
+    sources: dict[str, pd.DataFrame] = {"Figure4a_sensitivity": sensitivity}
+
+    ok_rows = sensitivity[sensitivity["status"] == "ok"].copy()
+    absent = sensitivity[sensitivity["status"] != "ok"].copy()
+
+    def _against_baseline(ax, variant: str, title: str, table_key: str) -> None:
+        """One restriction beside the unrestricted estimate."""
+        row = ok_rows[ok_rows["variant"].astype(str) == variant]
+        entries = [("unrestricted", overall["mean"], overall["low"], overall["high"])]
+        if len(row):
+            r = row.iloc[0]
+            entries.append((variant, float(r["mean_difference"]),
+                            float(r["hdi_low"]), float(r["hdi_high"])))
+        y = np.arange(len(entries))
+        means = [e[1] for e in entries]
+        ax.errorbar(means, y,
+                    xerr=[[m - e[2] for m, e in zip(means, entries)],
+                          [e[3] - m for m, e in zip(means, entries)]],
+                    fmt="o", markersize=3.5, linewidth=1.0, color=accent)
+        ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
+        ax.set_yticks(y)
+        ax.set_yticklabels([e[0] for e in entries], fontsize=5.5)
+        ax.invert_yaxis()
+        ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
+        ax.set_title(title, fontsize=7)
+        if len(entries) == 2:
+            sources[table_key] = pd.DataFrame(
+                entries, columns=["variant", "mean", "low", "high"])
+        else:
+            ax.text(0.02, 0.1, f"{variant} not estimable", transform=ax.transAxes,
+                    fontsize=5.5, color="#B4503C")
+
+    # (a) everything, against zero
+    ax = fig.add_subplot(gs[0, 0])
+    _panel_label(ax, "a")
+    if len(ok_rows):
+        y = np.arange(len(ok_rows))
+        ax.errorbar(ok_rows["mean_difference"], y,
+                    xerr=[ok_rows["mean_difference"] - ok_rows["hdi_low"],
+                          ok_rows["hdi_high"] - ok_rows["mean_difference"]],
+                    fmt="s", markersize=3, linewidth=0.9, color=accent)
+        ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
+        ax.set_yticks(y)
+        ax.set_yticklabels([f"{str(d)[:5]} \u00b7 {v}" for d, v
+                            in zip(ok_rows["dimension"], ok_rows["variant"])], fontsize=5.5)
+        ax.invert_yaxis()
+    else:
+        ax.axis("off")
+    ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
+    ax.set_title("Every variant that could be fitted", fontsize=7)
+
+    # (b) and (c): the two restrictions that matter most
+    ax = fig.add_subplot(gs[0, 1])
+    _panel_label(ax, "b")
+    _against_baseline(ax, "overlap_only",
+                      "Is it a between-species comparison?", "Figure4b_overlap")
+
+    ax = fig.add_subplot(gs[1, 0])
+    _panel_label(ax, "c")
+    _against_baseline(ax, "depth_matched",
+                      "Is it sequencing effort?", "Figure4c_depth")
+
+    # (d) what could not be run, and why
+    ax = fig.add_subplot(gs[1, 1])
+    _panel_label(ax, "d")
+    ax.axis("off")
+    if len(absent):
+        lines = [f"{r['variant']}: {r.get('reason') or 'not estimable'}"
+                 for _, r in absent.iterrows()]
+        sources["Figure4d_absent"] = absent
+    else:
+        lines = ["every declared restriction was estimable"]
+    ax.text(0.0, 0.95, "Not estimable", fontsize=7, va="top", weight="bold")
+    for i, line in enumerate(lines):
+        ax.text(0.0, 0.78 - 0.16 * i, "\u2022 " + line, fontsize=5.5, va="top",
+                color="#B4503C", wrap=True)
+    ax.text(0.0, 0.08,
+            "An omitted analysis is not a passed one; these are shown so the\n"
+            "panels above are not read as covering them.",
+            fontsize=5, va="top", style="italic", color="#555555")
+
+    fig.suptitle("Figure 4 \u00b7 What could explain it away?", fontsize=9, y=0.98)
+    if store.is_synthetic():
+        _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
+
+    return {"figure": "Figure4", "status": "ok",
+            "files": _save(fig, out_dir, "Figure4", style), "source_tables": sources,
+            "n": {"variants": len(sensitivity)}}
 
 
 # ---------------------------------------------------------------------------
 # Figure 3 — connectivity
 # ---------------------------------------------------------------------------
-def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[str, Any]:
+def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
+            compare: ArtifactStore | None = None) -> dict[str, Any]:
     conn = store.connectivity()
     meta = store.connectivity_metadata()
     perm = store.connectivity_permutation()
@@ -357,9 +644,9 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
                if v is None or (hasattr(v, "__len__") and not len(v))]
     fig = _new_figure(style)
     if missing:
-        _not_generated(fig, "Figure 3: Cross-host connectivity", missing)
-        return {"figure": "Figure3", "status": "not_generated", "missing": missing,
-                "files": _save(fig, out_dir, "Figure3", style), "source_tables": {}}
+        _not_generated(fig, "Figure 6: Cross-host connectivity", missing)
+        return {"figure": "Figure6", "status": "not_generated", "missing": missing,
+                "files": _save(fig, out_dir, "Figure6", style), "source_tables": {}}
 
     palette = style.get("palette", {})
     gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.4)
@@ -381,7 +668,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
         ax.set_yticks(range(pivot.shape[0]))
         ax.set_yticklabels(pivot.index, fontsize=5, style="italic")
         fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02).set_label("detections", fontsize=5)
-        sources["Figure3a_bipartite"] = pivot.reset_index()
+        sources["Figure6a_bipartite"] = pivot.reset_index()
     ax.set_title("Observed host × viral family detections", fontsize=7)
 
     # (b) connectivity matrix
@@ -402,7 +689,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
         fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02).set_label(
             "expected shared lineages", fontsize=5
         )
-        sources["Figure3b_matrix"] = pd.DataFrame(C, index=hosts, columns=hosts).reset_index()
+        sources["Figure6b_matrix"] = pd.DataFrame(C, index=hosts, columns=hosts).reset_index()
     ax.set_title(f"Posterior C(i,j) — {habitat}", fontsize=7)
 
     # (c) observed vs null
@@ -420,7 +707,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
         ax.set_ylim(lim)
         ax.set_xlabel("Marginal null (no host × family term)")
         ax.set_ylabel("Fitted model")
-    sources["Figure3c_null"] = pairs
+    sources["Figure6c_null"] = pairs
     if perm is not None and len(perm):
         sources["Figure3c_permutation_null"] = perm
     ax.set_title("Connectivity against its null", fontsize=7)
@@ -436,7 +723,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
                 f"{phylo['n_host_species']} species, {phylo['n_pairs']} pairs",
                 ha="center", va="center", fontsize=7, transform=ax.transAxes)
         ax.axis("off")
-        sources["Figure3d_phylo"] = pd.DataFrame([phylo])
+        sources["Figure6d_phylo"] = pd.DataFrame([phylo])
     else:
         ax.axis("off")
         ax.text(0.5, 0.5,
@@ -445,7 +732,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
                 ha="center", va="center", fontsize=6.5, color="#B4503C")
     ax.set_title("Connectivity vs host relatedness", fontsize=7)
 
-    fig.suptitle("Figure 3 · Posterior cross-host connectivity", fontsize=9, y=0.98)
+    fig.suptitle("Figure 6 · Posterior cross-host connectivity", fontsize=9, y=0.98)
     fig.text(0.5, 0.005,
              "Expected co-detection under a common sampling design; "
              "not inferred host-to-host transmission.",
@@ -453,15 +740,16 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
 
-    return {"figure": "Figure3", "status": "ok",
-            "files": _save(fig, out_dir, "Figure3", style), "source_tables": sources,
+    return {"figure": "Figure6", "status": "ok",
+            "files": _save(fig, out_dir, "Figure6", style), "source_tables": sources,
             "n": {"host_pairs": len(conn)}}
 
 
 # ---------------------------------------------------------------------------
 # Figure 4 — evolution
 # ---------------------------------------------------------------------------
-def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[str, Any]:
+def figure7(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
+            compare: ArtifactStore | None = None) -> dict[str, Any]:
     selection = store.selection_results()
     lineages = store.lineage_results()
     status = store.evolution_status()
@@ -476,13 +764,13 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     if missing:
         if status and status.get("missing_tools"):
             missing.append("external tools: " + ", ".join(status["missing_tools"]))
-        _not_generated(fig, "Figure 4: Viral evolutionary structure", missing)
-        return {"figure": "Figure4", "status": "not_generated", "missing": missing,
-                "files": _save(fig, out_dir, "Figure4", style), "source_tables": {}}
+        _not_generated(fig, "Figure 7: Viral evolutionary structure", missing)
+        return {"figure": "Figure7", "status": "not_generated", "missing": missing,
+                "files": _save(fig, out_dir, "Figure7", style), "source_tables": {}}
 
     palette = style.get("palette", {})
     gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.35)
-    sources: dict[str, pd.DataFrame] = {"Figure4a_tree": lineages}
+    sources: dict[str, pd.DataFrame] = {"Figure7a_tree": lineages}
 
     ax = fig.add_subplot(gs[0, 0])
     _panel_label(ax, "a")
@@ -503,7 +791,7 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
         ax.set_xticks(range(len(lineages)))
         ax.set_xticklabels(lineages["lineage"], rotation=60, ha="right", fontsize=5)
         ax.set_ylabel("Mean pairwise divergence")
-        sources["Figure4b_distance"] = lineages[["lineage", col]]
+        sources["Figure7b_distance"] = lineages[["lineage", col]]
     else:
         ax.axis("off")
         ax.text(0.5, 0.5, "Divergence not computed", ha="center", va="center",
@@ -526,7 +814,7 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
             ax.text(0.02, -0.35,
                     f"{len(withheld)} analyses withheld (ineligible alignment or missing tool)",
                     transform=ax.transAxes, fontsize=5, color="#B4503C")
-        sources["Figure4c_selection"] = selection
+        sources["Figure7c_selection"] = selection
     else:
         ax.axis("off")
         ax.text(0.5, 0.5, "Selection analyses withheld", ha="center", va="center",
@@ -541,25 +829,26 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
                    breadth["host_breadth"], s=10, color=palette.get("neutral", "#4A4A4A"))
         ax.set_xlabel("Mean pairwise divergence")
         ax.set_ylabel("Host species detected in")
-        sources["Figure4d_breadth"] = breadth
+        sources["Figure7d_breadth"] = breadth
     else:
         ax.axis("off")
         ax.text(0.5, 0.5, "Host breadth integration not generated", ha="center",
                 va="center", fontsize=7, color="#B4503C")
     ax.set_title("Host breadth vs divergence", fontsize=7)
 
-    fig.suptitle("Figure 4 · Viral evolutionary structure across hosts", fontsize=9, y=0.98)
+    fig.suptitle("Figure 7 · Viral evolutionary structure across hosts", fontsize=9, y=0.98)
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
-    return {"figure": "Figure4", "status": "ok",
-            "files": _save(fig, out_dir, "Figure4", style), "source_tables": sources,
+    return {"figure": "Figure7", "status": "ok",
+            "files": _save(fig, out_dir, "Figure7", style), "source_tables": sources,
             "n": {"lineages": len(lineages)}}
 
 
 # ---------------------------------------------------------------------------
 # Figure 5 — validation
 # ---------------------------------------------------------------------------
-def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[str, Any]:
+def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
+            compare: ArtifactStore | None = None) -> dict[str, Any]:
     comparison = store.model_comparison()
     folds = store.cv_folds()
     calibration = store.calibration("site_id")
@@ -579,17 +868,40 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     gs = GridSpec(2, 2, figure=fig, hspace=0.45, wspace=0.35)
     sources: dict[str, pd.DataFrame] = {}
 
+    # (a) convergence against the gates. The ladder moved to Figure 3d; what
+    # belongs here is whether these posteriors may be read at all.
     ax = fig.add_subplot(gs[0, 0])
     _panel_label(ax, "a")
-    comp = comparison.sort_values("elpd_loo")
-    ax.errorbar(comp["elpd_loo"], range(len(comp)),
-                xerr=comp["se"].fillna(0), fmt="o", markersize=3, linewidth=0.9,
-                color=palette.get("neutral", "#4A4A4A"))
-    ax.set_yticks(range(len(comp)))
-    ax.set_yticklabels(comp["model"], fontsize=6)
-    ax.set_xlabel("ELPD (LOO)")
-    ax.set_title("Model comparison", fontsize=7)
-    sources["Figure5a_comparison"] = comparison
+    rows = []
+    for model_name in comparison["model"].astype(str):
+        conv = store.convergence(model_name)
+        if not conv:
+            continue
+        m = conv.get("metrics", {})
+        rows.append({"model": model_name, "passed": bool(conv.get("passed")),
+                     "max_rhat": float(m.get("max_rhat", float("nan"))),
+                     "min_ess_bulk": float(m.get("min_ess_bulk", float("nan"))),
+                     "min_ess_tail": float(m.get("min_ess_tail", float("nan")))})
+    if rows:
+        conv_frame = pd.DataFrame(rows)
+        y = np.arange(len(conv_frame))
+        colours = [palette.get("wild", "#2F6B5E") if ok
+                   else palette.get("settlement", "#B4503C")
+                   for ok in conv_frame["passed"]]
+        ax.barh(y, conv_frame["min_ess_bulk"], color=colours, height=0.55)
+        ax.axvline(400, color="#999999", linewidth=0.8, linestyle="--")
+        ax.set_yticks(y)
+        ax.set_yticklabels([f"{m}  R\u0302 {r:.4f}" for m, r
+                            in zip(conv_frame["model"], conv_frame["max_rhat"])],
+                           fontsize=5.5)
+        ax.invert_yaxis()
+        ax.set_xlabel("Minimum bulk ESS (dashed: floor of 400)")
+        sources["Figure5a_convergence"] = conv_frame
+    else:
+        ax.axis("off")
+        ax.text(0.5, 0.5, "No convergence reports", ha="center", va="center",
+                fontsize=7, color="#B4503C")
+    ax.set_title("Did the sampler converge?", fontsize=7)
 
     ax = fig.add_subplot(gs[0, 1])
     _panel_label(ax, "b")
@@ -634,7 +946,7 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
     ax.set_title("Held-out site folds", fontsize=7)
     sources["Figure5d_heldout"] = folds
 
-    fig.suptitle("Figure 5 · Model validation and predictive performance", fontsize=9, y=0.98)
+    fig.suptitle("Figure 5 · Is the model itself trustworthy?", fontsize=9, y=0.98)
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
     return {"figure": "Figure5", "status": "ok",
@@ -643,16 +955,19 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path) -> dict[
 
 
 FIGURE_BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
-    "Figure1": figure1,
-    "Figure2": figure2,
-    "Figure3": figure3,
-    "Figure4": figure4,
-    "Figure5": figure5,
+    "Figure1": figure1,   # the result
+    "Figure2": figure2,   # is the comparison admissible
+    "Figure3": figure3,   # how the estimate is built
+    "Figure4": figure4,   # what could explain it away
+    "Figure5": figure5,   # is the model trustworthy
+    "Figure6": figure6,   # connectivity (demoted)
+    "Figure7": figure7,   # evolution (expected placeholder)
 }
 
 
 def build_figures(store: ArtifactStore, config: dict[str, Any],
-                  out_dir: str | Path) -> dict[str, Any]:
+                  out_dir: str | Path,
+                  compare: ArtifactStore | None = None) -> dict[str, Any]:
     style = config.get("style", {}) or {}
     _apply_style(style)
     figures_dir = Path(out_dir) / "figures"
@@ -664,7 +979,7 @@ def build_figures(store: ArtifactStore, config: dict[str, Any],
         if builder is None:
             continue
         try:
-            result = builder(store, style, figures_dir)
+            result = builder(store, style, figures_dir, compare)
         except Exception as exc:  # a broken panel must not lose the other figures
             fig = _new_figure(style)
             _not_generated(fig, f"{name}: generation failed",

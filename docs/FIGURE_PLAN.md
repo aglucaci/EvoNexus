@@ -88,11 +88,15 @@ analyses it could not run overstates the ones it could.
 | **a** | Convergence gates per model: R̂, bulk ESS, tail ESS against their thresholds. | Both primary models pass at 1000/4. He M2 fails R̂ 1.0122. |
 | **b** | Held-out calibration, predicted versus observed, five site folds. | Well calibrated out of sample at the site level. |
 | **c** | Posterior predictive check per habitat pole. | The model reproduces the data it was fit to — the weakest claim here, labelled as such. |
-| **d** | The 500-draw versus 1000-draw contrast, side by side. | **The instability itself.** Xiang excluded zero unconverged and does not converged. This is why the gates exist. |
+| **d** | Held-out site folds: Brier score against mean log predictive density. | Per-fold predictive performance, and which site folds are hardest. |
 
-Panel **d** is new and is the most important addition in this redraft. It
-shows a reader exactly how much the conclusion depended on sampler settings,
-rather than asking them to take the converged number on trust.
+**Panel d was planned as the 500-draw versus 1000-draw contrast and is not
+that.** That comparison is the sharpest thing we could show here — Xiang's
+interval excluded zero unconverged and includes it converged — but the
+pipeline keeps only the latest fit per model, so the reduced-setting
+posterior no longer exists to plot. Drawing it would mean re-running the
+ladder at 500 draws and storing both. Until that is built, panel d shows the
+held-out folds and the instability is reported in the text instead.
 
 ---
 
@@ -119,8 +123,14 @@ are at GSA `CRA027291`). Emitted as an explicit placeholder.
   `figure2`; the old `figure2` splits into `figure3` (estimate) and `figure4`
   (sensitivity); `figure5` gains the convergence and draws-comparison panels;
   connectivity moves to `figure6`.
-- A results figure needs numbers from **both** datasets, which the current
-  `ArtifactStore` cannot see — it is rooted at one results directory.
-  Figure 1 therefore either takes a second `--compare` results directory, or
-  renders the single dataset it has and leaves the other column empty. **The
-  former; the latter would quietly look like a one-deposit study.**
+- A results figure needs numbers from **both** datasets, which the
+  `ArtifactStore` could not see — it is rooted at one results directory.
+  `sieve report` now takes `--compare <results-dir>`, and every builder
+  receives that second store. Rendering one column would have looked like a
+  one-deposit study.
+
+## Status
+
+Built and verified on both deposits. Figures 1-6 generate; Figure 7 emits as
+a placeholder, as expected. Figure 5d is the one panel that departs from the
+plan above, for the reason given there.

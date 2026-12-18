@@ -139,7 +139,8 @@ def cmd_validate(args: argparse.Namespace) -> int:
 def cmd_report(args: argparse.Namespace) -> int:
     from sieve.reporting.run import run_reporting
 
-    _print(run_reporting(results_dir=args.results_dir, out_dir=args.out_dir))
+    _print(run_reporting(results_dir=args.results_dir, out_dir=args.out_dir,
+                         compare_dir=args.compare))
     return 0
 
 
@@ -657,6 +658,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_validate)
 
     p = sub.add_parser("report", parents=[_common], help="generate figures, tables and legends")
+    p.add_argument("--compare", default=None,
+                   help="a second results directory; the results figure shows "
+                        "both deposits side by side")
     p.add_argument("--results-dir", required=True)
     p.add_argument("--out-dir", default=None)
     p.set_defaults(func=cmd_report)

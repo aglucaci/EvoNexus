@@ -104,17 +104,28 @@ def run_reporting(
     out_dir: str | Path | None = None,
     figures_config: str = "figures",
     synthetic: bool | None = None,
+    compare_dir: str | Path | None = None,
 ) -> dict[str, Any]:
+    """Build the figure set.
+
+    ``compare_dir`` is a second results directory. The results figure puts
+    both deposits side by side, and a one-column version of it would read as
+    a one-deposit study rather than as the comparison this project is.
+    """
     results_dir = Path(results_dir)
     out = Path(out_dir) if out_dir else results_dir
     store = ArtifactStore(results_dir)
+    compare = ArtifactStore(Path(compare_dir)) if compare_dir else None
     config = load_config(figures_config)
 
     is_synthetic = store.is_synthetic() if synthetic is None else synthetic
-    record = RunRecord(step="reporting", params={"results_dir": str(results_dir)})
+    record = RunRecord(step="reporting", params={
+        "results_dir": str(results_dir),
+        "compare_dir": str(compare_dir) if compare_dir else None,
+    })
     record.synthetic = is_synthetic
 
-    figures = build_figures(store, config, out)
+    figures = build_figures(store, config, out, compare)
     tables = build_tables(store, config, out)
     legends = build_legends(store, config, figures, out)
 

@@ -182,7 +182,10 @@ def test_missing_analyses_produce_not_generated_artifacts(tmp_path):
     out = tmp_path / "out"
 
     figures = build_figures(store, config, out)
-    assert set(figures) == {"Figure1", "Figure2", "Figure3", "Figure4", "Figure5"}
+    # Conclusions-first set: Figure1 is the result, 2-5 support it, 6 is the
+    # demoted connectivity figure and 7 the evolution placeholder.
+    assert set(figures) == {"Figure1", "Figure2", "Figure3", "Figure4",
+                            "Figure5", "Figure6", "Figure7"}
     assert all(f["status"] != "ok" for f in figures.values())
     for result in figures.values():
         assert result["files"], "a placeholder figure must still be written"

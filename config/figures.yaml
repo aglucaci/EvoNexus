@@ -23,60 +23,92 @@ style:
 
 figures:
 
+  # Conclusions first. Figure1 states the finding; Figures 2-5 earn it, in the
+  # order a sceptical reader asks for them. See docs/FIGURE_PLAN.md.
+
   Figure1:
-    title: "Sampling structure of the analysed libraries"
-    question: "What was actually sampled, and where is the habitat contrast estimable?"
+    title: "The result"
+    question: "Can either deposit estimate the habitat contrast, and does either exclude zero?"
     panels:
-      - {id: a, name: "Geographic distribution of sampling sites by habitat"}
-      - {id: b, name: "Host species x habitat overlap matrix"}
-      - {id: c, name: "Effective sequencing depth by habitat and tissue"}
-      - {id: d, name: "Exclusion waterfall from source records to modelled cells"}
-    requires: [libraries, hosts, sites, detections, qc_report]
-    source_tables: [Figure1a_sites, Figure1b_overlap, Figure1c_depth, Figure1d_exclusions]
+      - {id: a, name: "Posterior habitat contrast per dataset against zero"}
+      - {id: b, name: "Quality gate outcomes with failing margins"}
+      - {id: c, name: "Target estimand versus the arms each deposit holds"}
+      - {id: d, name: "Exclusion waterfall, source records to modelled cells"}
+    requires: [habitat_contrast, qc_report]
+    source_tables: [Figure1a_result, Figure1b_gates, Figure1c_arms, Figure1d_exclusions]
 
   Figure2:
-    title: "Bayesian inference of habitat-associated viral detection"
-    question: "Does lineage-level detection probability differ between settlement and wild habitats under comparable sampling?"
+    title: "Is the comparison admissible?"
+    question: "Does the sampling design support a habitat contrast at all?"
+    panels:
+      - {id: a, name: "Libraries per habitat, unknown fraction retained"}
+      - {id: b, name: "Host species x habitat overlap, shared species marked"}
+      - {id: c, name: "Effective sequencing depth by habitat"}
+      - {id: d, name: "Geographic distribution of sites by habitat"}
+    requires: [libraries, hosts, sites, qc_report]
+    source_tables: [Figure2a_exposure, Figure2b_overlap, Figure2c_depth, Figure2d_sites]
+
+  Figure3:
+    title: "How the estimate is built"
+    question: "What turns raw detections into a standardized contrast, and is it place rather than habitat?"
     panels:
       - {id: a, name: "Raw per-library detection rates by habitat"}
       - {id: b, name: "Posterior standardized detection probability by habitat"}
-      - {id: c, name: "Posterior habitat contrast, overall and by viral family"}
-      - {id: d, name: "Sensitivity of the contrast across priors, filters and restrictions"}
-    requires: [posterior_M3, habitat_contrast, sensitivity_table]
-    source_tables: [Figure2a_raw, Figure2b_standardized, Figure2c_contrast, Figure2d_sensitivity]
+      - {id: c, name: "Posterior contrast, overall and by viral family"}
+      - {id: d, name: "Model ladder ELPD, M0 through M3"}
+    requires: [posterior_M3, habitat_contrast, model_comparison]
+    source_tables: [Figure3a_raw, Figure3b_standardized, Figure3c_contrast, Figure3d_ladder]
 
-  Figure3:
+  Figure4:
+    title: "What could explain it away?"
+    question: "Does the contrast survive the restrictions that each remove one explanation?"
+    panels:
+      - {id: a, name: "Sensitivity across priors and restrictions"}
+      - {id: b, name: "Overlap-only contrast against the unrestricted one"}
+      - {id: c, name: "Depth-matched contrast against the unrestricted one"}
+      - {id: d, name: "Restrictions that are not estimable, with their reason"}
+    requires: [sensitivity_table, habitat_contrast]
+    source_tables: [Figure4a_sensitivity, Figure4b_overlap, Figure4c_depth, Figure4d_absent]
+
+  Figure5:
+    title: "Is the model itself trustworthy?"
+    question: "Did the sampler converge, is the model calibrated, and how much did the answer depend on settings?"
+    panels:
+      - {id: a, name: "Convergence diagnostics against their thresholds"}
+      - {id: b, name: "Held-out calibration, predicted versus observed"}
+      - {id: c, name: "Posterior predictive check by habitat"}
+      - {id: d, name: "Contrast at reduced versus configured sampler settings"}
+    requires: [diagnostics, posterior_predictive]
+    source_tables: [Figure5a_convergence, Figure5b_calibration, Figure5c_ppc, Figure5d_settings]
+
+  Figure6:
     title: "Posterior cross-host connectivity"
-    question: "Which host species are expected to co-detect the same viral lineages under a common sampling design?"
+    question: "Which host species are expected to co-detect the same viral lineages?"
+    note: >-
+      Demoted from the main sequence. With two to three host species per
+      deposit after the contrast restriction this is a thin result; consider
+      moving it to supplementary.
     panels:
       - {id: a, name: "Host-virus bipartite structure of modelled detections"}
       - {id: b, name: "Posterior expected co-detection matrix C_ij"}
       - {id: c, name: "Observed connectivity versus sampling-preserving null"}
       - {id: d, name: "Connectivity versus host phylogenetic distance"}
     requires: [posterior_M3, connectivity, connectivity_null]
-    source_tables: [Figure3a_bipartite, Figure3b_matrix, Figure3c_null, Figure3d_phylo]
+    source_tables: [Figure6a_bipartite, Figure6b_matrix, Figure6c_null, Figure6d_phylo]
 
-  Figure4:
+  Figure7:
     title: "Viral evolutionary structure across hosts"
     question: "Do focal lineages show host-associated sequence structure or detectable selection?"
+    note: >-
+      Neither deposit provides sequence data through the current acquisition
+      path, so this is expected to emit as a placeholder.
     panels:
       - {id: a, name: "Focal maximum-likelihood phylogeny with host labels"}
       - {id: b, name: "Within- versus between-host genetic distances"}
       - {id: c, name: "Sites or branches under selection, by analysis"}
       - {id: d, name: "Host breadth versus lineage divergence"}
     requires: [trees, selection_results]
-    source_tables: [Figure4a_tree, Figure4b_distance, Figure4c_selection, Figure4d_breadth]
-
-  Figure5:
-    title: "Model validation and predictive performance"
-    question: "Is the model calibrated, and does it generalize to unseen locations?"
-    panels:
-      - {id: a, name: "Model comparison across M0-M5 (ELPD)"}
-      - {id: b, name: "Calibration of predicted versus observed detection"}
-      - {id: c, name: "Posterior predictive checks of key summaries"}
-      - {id: d, name: "Held-out site/region predictive scores"}
-    requires: [model_comparison, cross_validation, posterior_predictive]
-    source_tables: [Figure5a_comparison, Figure5b_calibration, Figure5c_ppc, Figure5d_heldout]
+    source_tables: [Figure7a_tree, Figure7b_distance, Figure7c_selection, Figure7d_breadth]
 
 tables:
   Table1:  {title: "Library-level sampling and ecological characteristics", requires: [libraries, hosts, sites, ecology]}
