@@ -1,10 +1,17 @@
 # Results — working draft
 
 **Status: not a releasable result set.** Both analysed deposits are stopped by
-a critical QC gate, and the fits reported here were produced with
-`--despite-gates` at reduced sampler settings that do not meet the project's
-own convergence thresholds. Every number below is a description of the data in
-hand. None of it is an estimate this project would publish.
+a critical QC gate, and every fit reported here was produced with
+`--despite-gates`. The samplers now converge at the configured settings, so
+the numbers are no longer unreliable for *that* reason — but the deposits
+still fail the gates that decide whether the comparison is admissible at all,
+and that is not something more draws can fix. Every number below is a
+description of the data in hand. None of it is an estimate this project would
+publish.
+
+**Headline: neither contrast is distinguishable from zero.** He 0.0045
+[−0.0082, 0.0157]; Xiang 0.0590 [−0.0120, 0.1268]. Xiang's interval excluded
+zero before the sampler converged and does not after.
 
 Two deposits were built and run:
 
@@ -132,8 +139,10 @@ story.
 
 | | difference | 95% HDI | p(direction) | odds ratio |
 |---|---|---|---|---|
-| He | 0.0047 | −0.0075, 0.0166 | 0.781 | 1.49 [0.52, 2.57] |
-| Xiang | 0.0600 | 0.0008, 0.1249 | 0.974 | 3.35 [0.75, 7.44] |
+| He | 0.0045 | −0.0082, 0.0157 | 0.782 | 1.45 [0.55, 2.59] |
+| Xiang | 0.0590 | −0.0120, 0.1268 | 0.954 | — |
+
+(Converged settings. Both include zero.)
 
 Xiang's HDI excludes zero by 0.0008 — about one part in eighty of its width.
 That should be reported as "excludes zero at the chosen settings", not as a
@@ -247,10 +256,22 @@ are 423.6 GB across 239 SRA runs and were not downloaded; Xiang's are at GSA
 
 ### 5a. Model comparison (ELPD)
 
-| | M3 elpd | M0 elpd | difference | dse | M3 obs. with k > 0.7 |
+At converged settings, with the full ladder fitted for He:
+
+| | M0 | M1 | M2 | M3 | M3 obs. with k > 0.7 |
 |---|---|---|---|---|---|
-| He | −793.99 | −921.97 | −127.97 | 17.54 | **13** |
-| Xiang | −182.15 | −184.67 | −2.52 | 2.19 | 0 |
+| He | −922.12 | −886.82 | −886.46 | **−794.59** | 1 |
+| Xiang | −184.67 | — | — | **−182.15** | 0 |
+
+He's ladder is informative: host and tissue (M0 → M1) buy 35 ELPD units;
+adding site (M1 → M2) buys essentially nothing, 0.36; and the habitat term
+with the host × family interaction (M2 → M3) buys 92. Geography alone does
+not explain detection in this deposit, which is a point in favour of the
+contrast not being a confound for place.
+
+Xiang's M3 beats M0 by 2.52 against a standard error of 2.19 — not
+distinguishable. Its 703 cells over 37 libraries cannot prefer the
+hierarchical model.
 
 **These two tell opposite stories.** He's hierarchical structure is strongly
 justified: 127 ELPD units at a standard error of 17.6. Xiang's is not
@@ -263,12 +284,10 @@ These are PSIS-LOO. An earlier version of this table was plain
 importance-sampled LOO with no Pareto smoothing, because ArviZ was being
 called without a posterior group, failing, and being reported as "ArviZ is not
 installed" — which it was not. The corrected numbers barely move, but they now
-carry the diagnostic that matters: **He's M3 has 13 observations with Pareto
-k > 0.7**, where M0 has none. The hierarchical model's advantage over the
-pooled one is real and large, but 13 highly influential observations in a
-10,094-cell frame should be identified and shown in the panel before that
-advantage is relied on. Xiang has no k > 0.7 observations in either model —
-there is simply not enough there to be influential.
+carry the diagnostic that matters: at 500 draws He's M3 had **13 observations with Pareto k > 0.7**. At
+converged settings that falls to **1**, which is what more draws should do to
+an importance-sampling diagnostic. The earlier figure was a symptom of the
+sampler, not of the data. Xiang has none in either model.
 
 ### 5b. Calibration
 
@@ -307,19 +326,26 @@ mean log predictive density.
 
 | | max R̂ | min bulk ESS | min tail ESS | divergences | gate |
 |---|---|---|---|---|---|
-| He M0 (500/2) | 1.0133 | 189 | 70 | 1 | fail |
-| He M3 (500/2) | 1.0089 | 218 | 195 | 0 | fail |
-| Xiang M0 (500/2) | 1.0073 | 267 | 252 | 1 | fail |
-| Xiang M3 (500/2) | 1.0160 | 137 | 72 | 3 | fail |
-| **Xiang M0 (1000/4)** | 1.0044 | 670 | 1220 | 5 | **pass** |
-| **Xiang M3 (1000/4)** | 1.0083 | 720 | 1070 | 2 | **pass** |
-| He M0 (1000/4) | 1.0052 | 941 | 897 | 4 | **pass** |
+At the configured settings — 1000 draws, 1000 tuning, 4 chains — the gates
+pass for every model but one:
 
-At the configured settings the gates pass. The reduced-setting runs failed on
-ESS (floor 400), and their intervals were correspondingly unreliable — see
-Figure 2c, where the 500-draw fit excluded zero and the converged fit does
-not. He's M3 at full settings was still running when this draft was written;
-its row above is the stale 500-draw result and must be replaced.
+| | max R̂ | bulk ESS | tail ESS | divergences | gate |
+|---|---|---|---|---|---|
+| He M0 | 1.0069 | 612 | 870 | 3 | **pass** |
+| He M1 | 1.0079 | 919 | 801 | 3 | **pass** |
+| He M2 | 1.0122 | 457 | 495 | 1 | **fail** (R̂) |
+| **He M3** | **1.0043** | **632** | **1197** | 1 | **pass** |
+| Xiang M0 | 1.0044 | 670 | 1220 | 5 | **pass** |
+| **Xiang M3** | **1.0083** | **720** | **1070** | 2 | **pass** |
+
+**Both primary models converge.** M2 is the one failure, on R̂ 1.0122 against
+a 1.01 ceiling — worth re-running at more draws if M2 is to be reported, but
+it is not the primary model and M3, which nests it, converges cleanly.
+
+For comparison, the earlier 500-draw/2-chain runs failed every gate on ESS
+(137–267 against a floor of 400). Their point estimates were fine; their
+intervals were not — see Figure 2c, where the unconverged fit excluded zero
+and the converged one does not.
 
 ---
 
@@ -348,8 +374,8 @@ data, not a finding about viral ecology.
 
 ## Before any of this is used
 
-- ~~Re-fit both at configured settings~~ — done for Xiang (gates pass); He's
-  M3 still to finish.
+- ~~Re-fit both at configured settings~~ — done; both primary models converge.
+  M2 for He still fails R̂ and needs more draws if it is to be reported.
 - Identify He's 13 Pareto k > 0.7 observations and show them in Figure 5a.
 - Decide whether Figure 2c needs M4/M5, or a legend saying it is one
   coefficient re-expressed.
