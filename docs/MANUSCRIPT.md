@@ -1,4 +1,4 @@
-# Can public viromic deposits support a settlement-versus-wild comparison of virus detection? A pre-specified gated reanalysis
+# Can public viromes bridge viral ecology and human health? A pre-specified, gated reanalysis of the settlement-versus-wild contrast
 
 **A. Lucaci**
 
@@ -16,10 +16,14 @@
 
 ## Abstract
 
+One Health virology is held back less by a shortage of sequence than by the
+fragmentation of sequence from the ecological context that gives it meaning.
 Whether animals living alongside people carry more detectable viruses than
-their conspecifics in unmodified habitat is a question with obvious relevance
-to spillover risk, and one that published metatranscriptomic surveys appear
-to answer. We asked whether they actually can. We specified the estimand —
+their conspecifics in unmodified habitat is the simplest question at that
+interface, with direct bearing on spillover risk, and published
+metatranscriptomic surveys appear to answer it. We asked whether they
+actually can, and we treated the answer as a measurement of how far
+viral-ecology data have been integrated rather than as a null result. We specified the estimand —
 the difference in per-library virus detection probability between settlement
 and wild habitat, standardized to a common sampling population — and built a
 pipeline that refuses to estimate it unless the data can distinguish three
@@ -35,15 +39,34 @@ greenspace libraries against a floor of 15). Fitted anyway, neither contrast
 is distinguishable from zero: He, agricultural minus wild, 0.0045 (95% HDI
 −0.0082 to 0.0157); Xiang, settlement minus greenspace, 0.0590 (−0.0120 to
 0.1268). An apparent exclusion of zero in the Xiang contrast proved to be an
-artefact of an unconverged sampler. We conclude that the binding constraint
-on this question is deposit design — specifically, the publication of
-per-library habitat labels and of explicit negatives — and not sample size,
-model choice, or analytical effort. We state the two changes to deposition
-practice that would remove it.
+artefact of an unconverged sampler. A third deposit, published as habitat strata, carries the
+non-built arm the other two lack; its contrast excludes zero, but the
+exclusion rests entirely on one pathogen with a known field reservoir.
+
+We conclude that the binding constraint is deposit design — the publication
+of habitat labels at the sequencing unit, and of explicit negatives — and not
+sample size, model choice, or analytical effort. Every failure we document
+is a point where ecological metadata and molecular data were separated at
+deposition and could not be rejoined afterwards. We offer the gate framework
+as a reusable, pre-specified test of whether a given deposit can carry an
+eco-epidemiological claim, and state the two changes to deposition practice
+that would remove the constraint.
 
 ---
 
 ## Introduction
+
+Virology's environmental, animal and human domains have accumulated data far
+faster than they have accumulated the means to combine them. The consequence
+is familiar in the One Health literature: viral diversity is catalogued in one
+place, exposure and habitat in another, and the eco-epidemiological questions
+that motivate both — where spillover pressure concentrates, which interfaces
+deserve surveillance — are answered by argument across the gap rather than by
+estimation within a single model. Systems virology has the molecular
+resolution to trace lineages across species boundaries, but a lineage
+trajectory becomes an ecological statement only when the libraries carrying it
+also carry where the animal lived, what else was screened for, and at what
+depth.
 
 Metatranscriptomic surveys of wild and synanthropic mammals now routinely
 report hundreds of viral lineages across hundreds of hosts, and routinely
@@ -58,14 +81,25 @@ These are not analytical preferences. A detection matrix that records only
 positives cannot support a detection probability at all, because every
 unobserved cell is simultaneously consistent with a true negative and with an
 unscreened one; imputing zeros resolves that ambiguity by assumption rather
-than by evidence. We built the pipeline described here to make those
+than by evidence. Nor are they satisfied by effort: no amount of sequencing
+recovers a habitat label that was never published, and no model recovers a
+denominator that was never recorded. They are properties of how a dataset was
+deposited, fixed at deposition and unrecoverable afterwards.
+
+We therefore built a pipeline that states its estimand first, then refuses to
+estimate it unless seven pre-specified conditions hold — making the
 requirements checkable in advance and refusable in public, rather than
-discovered during analysis and quietly accommodated.
+discovered during analysis and quietly accommodated. Applied to every
+candidate deposit we could obtain, the gates do something more useful than
+screening: they localise the break. Each failure names the specific joint
+between ecological metadata and molecular data that was not made, and
+quantifies how far the deposit is from making it.
 
 The question we set out to answer was whether virus detection probability
 differs between settlement and wild habitat. The question this manuscript
 answers is why, across the deposits currently available, that question cannot
-yet be asked.
+yet be asked — and what would have to change, at the point of deposition
+rather than at the point of analysis, for it to become answerable.
 
 ---
 
@@ -476,7 +510,21 @@ unusually complete — both publish explicit negatives, both publish
 per-library metadata — still cannot answer whether proximity to human
 settlement is associated with virus detection. One lacks a settlement arm,
 the other a wild arm, and each independently fails a pre-specified gate on
-the contrast it can form.
+the contrast it can form. A third, with the non-built arm the others lack,
+publishes it only as an aggregate stratum.
+
+Read as a One Health diagnosis rather than as three separate disappointments,
+the pattern is consistent and specific. In every case the molecular layer is
+adequate and the ecological layer is lost at the same joint: habitat is
+recorded for the animal, and the sequencing unit is something else. Xiang's
+libraries were pooled by species × origin × year, so the `Field` animals
+survive in the pool composition but not as an arm. Xin's design placed its two
+habitats at identical coordinates, so no spatial join can separate them and
+the per-animal label was never published. Sun's farmland and forestland are
+reported in one bucket. These are three different mechanisms producing one
+failure: the exposure variable and the molecular measurement end up at
+different levels of aggregation, and nothing downstream can put them back
+together.
 
 It is worth being precise about what would and would not fix this. **More
 sequencing would not.** Neither failure is a power failure: He's G5 failure
@@ -518,12 +566,46 @@ baseline, not independent tests, and share a single p_direction. Posterior
 predictive checks reproduce data the models were fitted to and are the
 weakest evidence in the set.
 
-**Conclusion.** The honest summary of two deposits, four model fits and
-fourteen sensitivity variants is that we do not know whether virus detection
-differs by habitat, and that the deposits available cannot tell us. We think
-that is worth publishing, because the alternative — overriding one gate,
-reporting 0.0590 with p_direction 0.954 and framing it as suggestive — was
-available at every step and would have been wrong.
+### What a unified framework has to do
+
+Calls for integration across the One Health domains usually ask for a model
+that spans them. Our experience is that the model is not the scarce part. The
+hierarchical structure needed to carry habitat, host, lineage, site, batch and
+depth in one likelihood is standard, and it fitted and converged on every
+deposit we gave it. What was scarce was any dataset whose metadata could be
+joined to its own sequencing output at a common unit.
+
+That suggests a different division of labour than the one usually proposed. A
+unifying framework for systems virology is more useful as a *specification
+with a refusal* than as a larger model: a statement of the estimand, the
+three-state response that makes a detection probability well defined, and a
+set of conditions checked before fitting, each reporting how far the data are
+from meeting it. The gates here are one instance. Their value in this study
+was not that they screened out bad data — it was that they said *where* each
+deposit broke, in units a depositor can act on: 29% against a 30% floor, 7
+libraries against 15, 66.2% labelled against 70%. A reviewer or a data
+generator can read those numbers and know what to change.
+
+We would make two concrete asks of the field, both cheap at deposition and
+impossible afterwards. **Publish habitat at the sequencing unit**, not only at
+the animal, and where pooling is unavoidable, make habitat a pooling key so
+the arms survive it. **Publish the screened panel alongside the hits**, so
+that an unobserved cell can be told from an untested one. Sun et al. show the
+second is already achievable in a surveillance table: their single dash
+meaning "no testing was conducted" is, in our registry of twenty candidate
+datasets, the only place an author printed the third state themselves.
+
+**Conclusion.** The honest summary of three deposits, seven model fits and
+nineteen sensitivity variants is that we do not know whether virus detection
+differs by habitat, and that the deposits available cannot tell us. The one
+contrast that excluded zero did so on the strength of a single pathogen whose
+field reservoir is well described, and the one that excluded zero earlier did
+so because the sampler had not converged. We think this is worth publishing,
+because the alternative — overriding one gate, reporting 0.0590 with
+p_direction 0.954 and framing it as suggestive evidence for an urbanisation
+effect — was available at every step and would have been wrong. Bridging
+viral ecology and human health will take better-joined data before it takes
+better models, and the gap is measurable today.
 
 ---
 
