@@ -1,5 +1,6 @@
 """Data acquisition: manifests, downloads and source inventory."""
 
+from sieve.acquire.fetch import FetchError, fetch_registry
 from sieve.acquire.inventory import inventory_directory, write_inventory
 from sieve.acquire.run import run_acquire
 from sieve.acquire.sources import (
@@ -17,4 +18,6 @@ __all__ = [
     "inventory_directory",
     "write_inventory",
     "run_acquire",
+    "fetch_registry",
+    "FetchError",
 ]

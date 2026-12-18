@@ -428,6 +428,44 @@ def cmd_scan(args) -> int:
     return 0
 
 
+def cmd_fetch(args) -> int:
+    """Retrieve the registered deposits and verify them against the lockfile."""
+    from sieve.acquire.fetch import FetchError, fetch_registry, report_lines
+
+    try:
+        report = fetch_registry(
+            registry=args.registry,
+            out_dir=args.out_dir,
+            lockfile=args.lockfile,
+            only=args.only,
+            check_only=args.check,
+            force=args.force,
+            repin=args.repin,
+            offline=args.offline,
+        )
+    except FetchError as exc:
+        print(f"[sieve] {exc}")
+        return 1
+
+    for line in report_lines(report):
+        print(line)
+
+    if report.repinned:
+        print(f"[sieve] pinned {len(report.repinned)} artifact(s) in {args.lockfile}")
+
+    failures = report.failures()
+    if failures:
+        print(f"[sieve] {len(failures)} artifact(s) did not verify:")
+        for item in failures:
+            print(f"[sieve]   {item.candidate}/{item.name}: {item.outcome}")
+        return 1
+
+    # Nothing failed, but something arrived with no checksum to check it
+    # against. That is weaker than a pass and is reported as such: exit 2 so
+    # a pipeline can tell "verified" from "merely present".
+    return 2 if report.status == "unverified" else 0
+
+
 def cmd_engines(args: argparse.Namespace) -> int:
     from sieve.bayesian.fit import available_engines
     from sieve.core.provenance import record_environment
@@ -650,6 +688,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true",
                    help="skip all network calls; use only the registry's own fields")
     p.set_defaults(func=cmd_bibliography)
+
+    p = sub.add_parser("fetch",
+                       help="download the registered deposits into a durable "
+                            "directory and verify them against the lockfile")
+    p.add_argument("--registry", default="config/screening_candidates.yaml",
+                   help="a screening registry YAML")
+    p.add_argument("--out-dir", default="data/external",
+                   help="where the deposits live; one directory per candidate")
+    p.add_argument("--lockfile", default="config/deposits.lock.json",
+                   help="the checksum lockfile")
+    p.add_argument("--only", nargs="*", default=None,
+                   help="candidate ids to fetch; default is every candidate "
+                        "that carries an artifact")
+    p.add_argument("--check", action="store_true",
+                   help="verify what is on disk without downloading anything")
+    p.add_argument("--force", action="store_true",
+                   help="re-download even when the file is already present")
+    p.add_argument("--repin", action="store_true",
+                   help="accept a changed deposit and overwrite its checksum")
+    p.add_argument("--offline", action="store_true",
+                   help="refuse every network call")
+    p.set_defaults(func=cmd_fetch)
 
     p = sub.add_parser("engines", help="report the available samplers and environment")
     p.set_defaults(func=cmd_engines)

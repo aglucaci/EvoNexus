@@ -77,7 +77,18 @@ candidates:
     artifacts:
       - url: "https://raw.githubusercontent.com/XinGY29/Infectome-Analysis-of-Small-Mammals-in-Southern-China/7510dc3f3cb1d0bd1df36355c2659af47e39cc73/data/fig2_RPM_Table.csv"
         name: fig2_RPM_Table.csv
-        approx_bytes: 500000
+        # Measured by `sieve fetch`; the earlier 500000 was a round estimate.
+        approx_bytes: 120898
+      # The two Springer tables `build_xin2025` actually reads. They were
+      # missing from this list until `sieve fetch` made the omission visible:
+      # the registry described the GitHub CSV only, so a deposit assembled
+      # from the registry alone could never have been built.
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-025-66462-9/MediaObjects/41467_2025_66462_MOESM4_ESM.xlsx"
+        name: 41467_2025_66462_MOESM4_ESM.xlsx
+        approx_bytes: 258190
+      - url: "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-025-66462-9/MediaObjects/41467_2025_66462_MOESM6_ESM.xlsx"
+        name: 41467_2025_66462_MOESM6_ESM.xlsx
+        approx_bytes: 347314
     note: >-
       Not the primary dataset, despite being by far the largest. It was the
       primary dataset until 2026-12-17, when measuring it showed that no
@@ -164,6 +175,13 @@ candidates:
           RAR5; needs `unar` (7z lists the members and then writes every one
           as zero bytes). The only source of OTUtable.xlsx, which the Springer
           supplement does not carry.
+        # `sieve fetch` lifts the one member the builder needs straight out of
+        # the archive, so the deposit directory is usable without unpacking
+        # 12 MB of material nothing reads. bsdtar writes it to stdout, so no
+        # path inside the archive is ever used as a path on disk.
+        extract:
+          - member: "Data_Commsbio260708/Additional processed data/OTUtable.xlsx"
+            as: OTUtable.xlsx
     note: >-
       Fully retrieved and screened 2026-12-17, RAR included.
 
@@ -281,6 +299,21 @@ candidates:
       - url: "https://ars.els-cdn.com/content/image/1-s2.0-S0092867422001945-mmc2.xlsx"
         name: TableS2_virus_RPM.xlsx
         approx_bytes: 79104
+      # The deposit publishes RPM but no denominator, so the depth floor can
+      # only be applied once SRA says how deep each library was sequenced.
+      # These two tables are as much a part of the dataset as the
+      # spreadsheets, and `build_he2022` refuses without them.
+      #
+      # RunInfo is served byte-identically on repeated calls, so it pins like
+      # anything else — but it is a live query, not a deposited file. If one
+      # of these ever reports `mismatch`, suspect NCBI adding a column rather
+      # than the data changing, and check the diff before re-pinning.
+      - url: "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/sra-db-be.cgi?rettype=runinfo&term=PRJNA793740"
+        name: runinfo_PRJNA793740.csv
+        approx_bytes: 63699
+      - url: "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/sra-db-be.cgi?rettype=runinfo&term=PRJNA795267"
+        name: runinfo_PRJNA795267.csv
+        approx_bytes: 62940
     note: >-
       Retrieved and screened 2026-12-18. No longer blocked: PMC's download
       endpoint still serves a reCAPTCHA, but Cell is an Elsevier title, and
@@ -577,7 +610,11 @@ candidates:
       lineages: 0
       evidence: Three pool-level covariate tables; no detection cells.
     artifacts:
-      - url: "https://api.figshare.com/v2/articles/24515056"
+      # The article URL (api.figshare.com/v2/articles/24515056) returns the
+      # file *listing*, not the file. `sieve fetch` caught that: it saved
+      # 3,739 bytes of JSON under a .zip name. This is the download URL for
+      # file 45561465, which is the 8,014-byte archive the listing names.
+      - url: "https://ndownloader.figshare.com/files/45561465"
         name: Meta_data_for_ecological_modeling.zip
         approx_bytes: 8014
     title: "BtCN-Virome (Yan et al. 2025)"

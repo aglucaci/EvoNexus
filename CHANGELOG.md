@@ -6,6 +6,49 @@ All notable changes to Sieve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **`sieve fetch` — retrieve the registered deposits and pin them.** The
+  registry recorded every artifact's URL, but those URLs were only ever
+  followed by hand into a scratch directory. The real-deposit tests resolve
+  their paths through environment variables and skip silently when the
+  directory is gone, so a cleared scratchpad did not fail the suite — it
+  quietly stopped checking. `sieve fetch` downloads each artifact into
+  `data/external/<candidate_id>/`, where the builders read it directly, and
+  records its SHA-256 in `config/deposits.lock.json`. `--check` verifies on
+  disk without touching the network, `--force` re-downloads, `--repin`
+  accepts a deposit the publisher changed. Exit 0 means every artifact
+  matched its pin, 2 that something arrived with no pin to check it against,
+  1 that something failed or drifted — *present* and *verified* are not the
+  same claim.
+- **A download that fails its pin is never written.** Not written and then
+  flagged: not written. Re-pinning is deliberate, or the pin means nothing.
+- **Declarative archive extraction.** An artifact may name members to lift
+  out (`extract: [{member: ..., as: ...}]`). Xiang's `OTUtable.xlsx` exists
+  only inside a 12 MB RAR that the Springer supplement does not carry, and
+  the builder cannot run without it. Members are declared, never discovered;
+  `bsdtar` writes them to stdout, so no path inside an archive is ever used
+  as a path on disk.
+
+### Fixed
+- **`btcn_virome`'s artifact URL pointed at figshare's article listing, not
+  the file.** 3,739 bytes of JSON had been stored under a `.zip` name. The
+  weak size check — what arrived against the `approx_bytes` on record —
+  caught it on the first run. Now the file's own download URL.
+- **`xin2025_guangdong` listed one of the three files its builder reads.**
+  The two Springer tables were absent, so a deposit assembled from the
+  registry alone could never have been built. The registry had never been a
+  complete description of that dataset; nobody noticed, because the files had
+  always been fetched by hand.
+- **He 2022's SRA RunInfo is now described in the registry.** It is the only
+  source of the depth denominator and `build_he2022` refuses without it, but
+  nothing recorded where it came from.
+- **The real-deposit tests no longer default to a scratch path.** They
+  resolve to `data/external/<candidate_id>` under the repository root, so
+  `sieve fetch` makes them run rather than skip. The environment variables
+  still override.
+- **`xin2025_guangdong`'s `approx_bytes` was a round 500000 estimate**; the
+  file is 120,898 bytes.
+
 ### Fixed
 - **`build_analysis_frame` no longer reports a one-armed contrast as `ok`.**
   A frame could survive every filter, be large, and carry libraries from one

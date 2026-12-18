@@ -24,12 +24,14 @@ from sieve.harmonize.xiang2026 import (
     repair_rows_from_registry,
 )
 
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
 #: The real deposit lives outside the repo and may be cleared. Point
 #: SIEVE_XIANG_DEPOSIT at a directory holding supplementary_data_1.xlsx,
 #: supplementary_data_2.xlsx and OTUtable.xlsx to run the full-scale checks.
 REAL_DEPOSIT = os.environ.get(
     "SIEVE_XIANG_DEPOSIT",
-    "/private/tmp/claude-504/s/616550198214/scratchpad/scan/raw/wuhan_shenzhen_megacities",
+    str(_REPO_ROOT / "data" / "external" / "wuhan_shenzhen_megacities"),
 )
 
 ANIMAL_COLUMNS = ["Library_ID", "Sample_ID", "GEO_Group", "Collection_Location",
@@ -49,6 +51,7 @@ def _write_with_title(path: Path, title: str, df: pd.DataFrame) -> None:
         ],
         ignore_index=True,
     )
+
     out.to_excel(path, index=False, header=False)
 
 

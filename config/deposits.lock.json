@@ -1,0 +1,120 @@
+{
+  "comment": "Machine-written by `sieve fetch`. Each key is <candidate_id>/<artifact name>. A download that does not match its sha256 here is refused, not written. Re-pin deliberately with `sieve fetch --repin`.",
+  "artifacts": {
+    "btcn_virome/Meta_data_for_ecological_modeling.zip": {
+      "sha256": "b8e4577c8479ee4aef43099a13d7c22bb611f18a419b320c3c7ca2b9853242cc",
+      "bytes": 8014,
+      "url": "https://ndownloader.figshare.com/files/45561465"
+    },
+    "cambodia_rodent_interfaces/cambodia_preprint.xml": {
+      "sha256": "804ff10ed1c775f1c16fe493c0f0cfe2badc5844f048d78662b0414497b1c496",
+      "bytes": 115645,
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11844583/fullTextXML"
+    },
+    "guangzhou_rodent_shrew/TableS1_locations_species.xlsx": {
+      "sha256": "b22971c505b5de760527a88c205c3ac493f3bc831643a7a13547f1beb6c4d733",
+      "bytes": 10846,
+      "url": "https://ars.els-cdn.com/content/image/1-s2.0-S1995820X25001762-mmc2.xlsx"
+    },
+    "guangzhou_rodent_shrew/TableS2_read_counts.xlsx": {
+      "sha256": "bc0d57ca78593183f2c75b9a5ef48df7bd13469087355328cd9a3318b7c89675",
+      "bytes": 12331,
+      "url": "https://ars.els-cdn.com/content/image/1-s2.0-S1995820X25001762-mmc3.xlsx"
+    },
+    "he2022_game_animals/TableS1_libraries.xlsx": {
+      "sha256": "70fdab0a904023e44bb901dc35fbbb1689f4a6e1a74af6445734be9972941063",
+      "bytes": 27923,
+      "url": "https://ars.els-cdn.com/content/image/1-s2.0-S0092867422001945-mmc1.xlsx"
+    },
+    "he2022_game_animals/TableS2_virus_RPM.xlsx": {
+      "sha256": "2056389c2f692a02dd02647d8e0bc605cd6c9c14a74a815e2e12f1116f87ea86",
+      "bytes": 79104,
+      "url": "https://ars.els-cdn.com/content/image/1-s2.0-S0092867422001945-mmc2.xlsx"
+    },
+    "he2022_game_animals/runinfo_PRJNA793740.csv": {
+      "sha256": "eb4885596e1cfd0e5ed33d60a3d98e4aa3e979cff6980bbfcb718201abddbcce",
+      "bytes": 63699,
+      "url": "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/sra-db-be.cgi?rettype=runinfo&term=PRJNA793740"
+    },
+    "he2022_game_animals/runinfo_PRJNA795267.csv": {
+      "sha256": "6a4ccd4cb570629fab0eebde0ad5572c2b5db5f47e48c2dbc3f90b80d313ed99",
+      "bytes": 62940,
+      "url": "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/sra-db-be.cgi?rettype=runinfo&term=PRJNA795267"
+    },
+    "shandong_vector_surveillance/ccdcw2024_193.pdf": {
+      "sha256": "7f051395f54610c83e0f06e4220c0693d128e4946292a4d1a5e5ef509f5e20bd",
+      "bytes": 410492,
+      "url": "https://weekly.chinacdc.cn/fileCCDCW/journal/article/ccdcw/2024/36/PDF/CCDCW240184.pdf"
+    },
+    "suburban_city_rodents/supplementary_tables.xlsx": {
+      "sha256": "13394b10aafbed64b3e4b523195a8194d862780048ae995aa2718b32d0a4ad4d",
+      "bytes": 363823,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41522-025-00740-8/MediaObjects/41522_2025_740_MOESM2_ESM.xlsx"
+    },
+    "urban_rat_review_2026/review_fulltext.xml": {
+      "sha256": "05c4c44188c03d61c36a338e03a9a07f07fb73009f0ba031e838ee3e053ccf6a",
+      "bytes": 262392,
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13292463/fullTextXML"
+    },
+    "wuhan_shenzhen_megacities/Data_Commsbio260708.rar": {
+      "sha256": "b9a3bb2d3e31221ac2db01f70eae93b309083304dd38d907559c4ab1ae3f0b76",
+      "bytes": 12748552,
+      "url": "https://ndownloader.figshare.com/files/66416057"
+    },
+    "wuhan_shenzhen_megacities/OTUtable.xlsx": {
+      "sha256": "e7476c32c501417c2a30022c203dce255f56147f79f3dc27d7f7fb474a17d7ee",
+      "bytes": 18141,
+      "url": "Data_Commsbio260708.rar!Data_Commsbio260708/Additional processed data/OTUtable.xlsx"
+    },
+    "wuhan_shenzhen_megacities/supplementary_data_1.xlsx": {
+      "sha256": "a94ec7b5dc8a331c0ea45acc2838a5e7415126b9ceff66659d07ec123088c78c",
+      "bytes": 60152,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM3_ESM.xlsx"
+    },
+    "wuhan_shenzhen_megacities/supplementary_data_2.xlsx": {
+      "sha256": "b6704a9fbee0472fa087208c2db8db51a79fedcb5feb12fd982e5755fb428751",
+      "bytes": 13583,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM4_ESM.xlsx"
+    },
+    "wuhan_shenzhen_megacities/supplementary_data_3.xlsx": {
+      "sha256": "c34e92258e5e538c0bec5496379da7e1eba9f14ab0fef8e1c28f494396fbb6c4",
+      "bytes": 17740,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM5_ESM.xlsx"
+    },
+    "wuhan_shenzhen_megacities/supplementary_data_4.xlsx": {
+      "sha256": "3f6ec33f5e2975535ecef65c6e1660b0b75b51d2b6f4d17b624386b1aa2d46c0",
+      "bytes": 10973,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM6_ESM.xlsx"
+    },
+    "wuhan_shenzhen_megacities/supplementary_data_5.xlsx": {
+      "sha256": "4f9ea06dea200ae76cb3b3087ed4c6a01eb370a13073a0ee2f8f3900ea9b223b",
+      "bytes": 11330,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM7_ESM.xlsx"
+    },
+    "wuhan_shenzhen_megacities/supplementary_data_6.xlsx": {
+      "sha256": "197016d964d48719aa482501ac4f614309c8a58c5d4d58bb28ccd0bf3af8d0b3",
+      "bytes": 10878,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM8_ESM.xlsx"
+    },
+    "wuhan_shenzhen_megacities/supplementary_data_7.xlsx": {
+      "sha256": "3cfb06e89bf8c0057fd1e8d260b50b19999ae868f1867837b3a1fad51eef6799",
+      "bytes": 14992,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-026-10711-0/MediaObjects/42003_2026_10711_MOESM9_ESM.xlsx"
+    },
+    "xin2025_guangdong/41467_2025_66462_MOESM4_ESM.xlsx": {
+      "sha256": "fc8f4a350ebe4e59c292000a217bfb11e89d3c91a5a5bd20059a54fd781960ad",
+      "bytes": 258190,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-025-66462-9/MediaObjects/41467_2025_66462_MOESM4_ESM.xlsx"
+    },
+    "xin2025_guangdong/41467_2025_66462_MOESM6_ESM.xlsx": {
+      "sha256": "fccee849543a39bb58bfdc191b3ed5868a1a0bc68b684f2db467da16ecc623ad",
+      "bytes": 347314,
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-025-66462-9/MediaObjects/41467_2025_66462_MOESM6_ESM.xlsx"
+    },
+    "xin2025_guangdong/fig2_RPM_Table.csv": {
+      "sha256": "9fb9246c50d8bb6d217e6f786526995b7cef33324f0da2503f8be656c9ed6b5c",
+      "bytes": 120898,
+      "url": "https://raw.githubusercontent.com/XinGY29/Infectome-Analysis-of-Small-Mammals-in-Southern-China/7510dc3f3cb1d0bd1df36355c2659af47e39cc73/data/fig2_RPM_Table.csv"
+    }
+  }
+}

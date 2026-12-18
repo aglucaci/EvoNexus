@@ -32,13 +32,16 @@ from sieve.harmonize.he2022 import (
     tissue_group,
 )
 
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
 #: The real deposit lives outside the repo and may be cleared. Point
 #: SIEVE_HE_DEPOSIT at a directory holding mmc1.xlsx, mmc2.xlsx and the two
 #: SRA RunInfo CSVs to run the full-scale checks.
 REAL_DEPOSIT = os.environ.get(
     "SIEVE_HE_DEPOSIT",
-    "/private/tmp/claude-504/s/510165970275/scratchpad/he2022_deposit",
+    str(_REPO_ROOT / "data" / "external" / "he2022_game_animals"),
 )
+
 
 S1_COLUMNS = ["Library", "species", "Order", "Province", "City", "Sample type",
               "Living condition", "Health condition", "Symptom",

@@ -791,3 +791,95 @@ levels that are not the declared reference. The guard is satisfied and the
 status is `ok`, which is right for what was asked, but the reference pole is
 then "not settlement" rather than "wild". That is a modelling decision and it
 belongs to the caller; the test suite pins it so it cannot drift silently.
+
+## Fetching the deposits, and pinning them
+
+Until now the registry's `artifacts:` URLs were only ever followed by hand,
+into a scratch directory. That is a reproducibility hole with a particular
+shape: the real-deposit tests resolve their paths through environment
+variables and **skip silently** when the directory is gone. A cleared
+scratchpad did not fail the suite — it quietly stopped checking. The suite
+stayed green while three of the most important tests in it stopped running.
+
+`sieve fetch` closes that:
+
+```
+sieve fetch                      # everything the registry lists, into data/external/
+sieve fetch --only he2022_game_animals
+sieve fetch --check              # verify what is on disk, no network
+sieve fetch --force              # re-download a file that drifted
+sieve fetch --repin              # accept a deposit the publisher changed
+```
+
+Each candidate gets a directory named after its registry id, and the
+builders read straight from it:
+
+```
+sieve build-he    data/external/he2022_game_animals
+sieve build-xiang data/external/wuhan_shenzhen_megacities
+```
+
+`data/external/**` is already gitignored, so the deposits are never
+committed. The checksums are.
+
+### A pin is a promise, and a mismatch is a refusal
+
+The first fetch records every artifact's SHA-256 in
+`config/deposits.lock.json`. After that, **a download that does not match its
+pin is never written to disk**. The publisher may have corrected the file or
+the CDN may have served something else; either way the honest outcome is to
+stop and say so, not to overwrite the file the analysis was validated
+against. Re-pinning is a deliberate act (`--repin`), never a side effect of
+fetching.
+
+The lockfile is kept separate from the registry on purpose. The registry is
+hand-curated YAML, full of folded scalars, comments and a deliberate key
+order, written for people. Round-tripping it through a YAML dumper to add two
+machine-generated fields would silently reformat all of it.
+
+The exit codes distinguish three states, because *present* and *verified* are
+not the same claim:
+
+| exit | meaning |
+|---|---|
+| 0 | every artifact matched its pin |
+| 2 | everything arrived, but something had no pin to check it against |
+| 1 | something failed, drifted, or is missing |
+
+### Archives are opened by name, never by discovery
+
+Xiang's `OTUtable.xlsx` exists only inside a 12 MB RAR; the Springer
+supplement does not carry it, and the builder cannot run without it. So an
+artifact may declare the members to lift out:
+
+```yaml
+extract:
+  - member: "Data_Commsbio260708/Additional processed data/OTUtable.xlsx"
+    as: OTUtable.xlsx
+```
+
+Members are declared, never discovered, so an archive cannot add files nobody
+asked for. `bsdtar` writes the member to stdout rather than to a path, so no
+path inside the archive is ever used as a path on disk, and the `as` name
+must be a plain filename. Extracted members are pinned like anything else.
+
+### What building it found
+
+Writing the fetcher turned up three defects in the registry that reading it
+had not:
+
+- **`btcn_virome`'s URL pointed at figshare's article listing, not the file.**
+  3,739 bytes of JSON had been saved under a `.zip` name. The weak size check
+  — compare what arrives against the `approx_bytes` someone recorded — caught
+  it on the first run.
+- **`xin2025_guangdong` listed one of the three files its builder reads.** The
+  two Springer tables were missing, so a deposit assembled from the registry
+  alone could never have been built. The registry had never been a complete
+  description of that dataset.
+- **He's SRA RunInfo was not described at all.** It is the only source of the
+  depth denominator, and `build_he2022` refuses without it, but nothing in the
+  registry said where it came from. It is now two ordinary artifacts.
+
+None of these were visible while the deposits were assembled by hand, because
+a hand that has already found a file does not notice that the registry cannot
+find it.

@@ -25,14 +25,17 @@ from sieve.harmonize.xin2025 import (
     parse_matrix,
 )
 
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
 DEPOSIT = Path(os.environ.get(
     "SIEVE_XIN_DEPOSIT",
-    "/private/tmp/claude-504/s/616550198214/scratchpad/xindep",
+    str(_REPO_ROOT / "data" / "external" / "xin2025_guangdong"),
 ))
 needs_deposit = pytest.mark.skipif(
     not DEPOSIT.is_dir(),
     reason=f"Xin deposit not present at {DEPOSIT}; set SIEVE_XIN_DEPOSIT",
 )
+
 
 
 # --- synthetic deposit, so the logic is tested without the real files ------
