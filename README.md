@@ -52,7 +52,7 @@ report, in every figure legend, and in the model metadata.
 
 ## Design principle
 
-Data provenance and sample harmonization are validated *before* any Bayesian
+Data sources and sample harmonization are validated *before* any Bayesian
 model runs. An incorrect relationship between an SRA run, a sequencing
 library, a host species and a viral lineage would invalidate every downstream
 estimate, so the pipeline refuses to proceed past that point on trust.

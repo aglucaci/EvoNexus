@@ -184,7 +184,7 @@ CANONICAL_SCHEMAS: dict[str, TableSchema] = {
             Column("source_table", "string", required=False),
             Column("source_column", "string", required=False),
             Column("evidence", "string", required=False),
-            Column("provenance", "string", required=False),
+            Column("produced_by", "string", required=False),
         ],
     ),
 }

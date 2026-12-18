@@ -252,7 +252,7 @@ def test_the_document_is_written_and_reads_back(tmp_path, tiny_registry):
     assert "Screened and kept." in text
 
 
-def test_the_document_states_its_own_provenance_rules(tmp_path, tiny_registry):
+def test_the_document_states_its_own_sourcing_rules(tmp_path, tiny_registry):
     """A reader must be able to tell a counted number from a guessed one."""
     out = tmp_path / "studies.docx"
     run_bibliography(out=out, registry=tiny_registry, offline=True)

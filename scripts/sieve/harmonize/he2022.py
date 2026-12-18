@@ -494,7 +494,7 @@ def build_he2022(
             "source_table": "Table S1",
             "source_column": "Library",
             "evidence": "published library identifier carried through unchanged",
-            "provenance": "sieve.harmonize.he2022",
+            "produced_by": "sieve.harmonize.he2022",
         }
     )
 
@@ -605,7 +605,7 @@ def run_build_he2022(
     ``sieve.harmonize.available`` reads every builder through one contract.
     """
     from sieve.core.io import write_json, write_table
-    from sieve.core.provenance import RunRecord
+    from sieve.core.run_record import RunRecord
     from sieve.core.schema import check_foreign_keys, validate_table
 
     out = Path(out_dir)

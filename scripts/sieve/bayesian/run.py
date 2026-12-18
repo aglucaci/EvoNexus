@@ -19,7 +19,7 @@ from sieve.bayesian.diagnostics import compare_models, convergence_report, psis_
 from sieve.bayesian.fit import fit_model, resolve_engine, save_posterior
 from sieve.core.config import load_config, resolve_variant
 from sieve.core.io import read_json, read_table, write_json, write_table
-from sieve.core.provenance import RunRecord
+from sieve.core.run_record import RunRecord
 from sieve.quantify.matrix import apply_restriction
 
 

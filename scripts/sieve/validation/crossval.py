@@ -20,7 +20,7 @@ from sieve.bayesian.fit import fit_model
 from sieve.bayesian.predict import PosteriorPredictor, expit
 from sieve.core.config import load_config, resolve_variant
 from sieve.core.io import read_table, write_json, write_table
-from sieve.core.provenance import RunRecord
+from sieve.core.run_record import RunRecord
 
 
 def scoring_rules(y: np.ndarray, p_draws: np.ndarray) -> dict[str, float]:

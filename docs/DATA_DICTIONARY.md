@@ -12,7 +12,7 @@ Generated from `sieve.core.schema`. Do not edit by hand.
 | `site_id` | string | yes | no | — | Canonical site identifier |
 | `region` | string | no | yes | — | — |
 | `country` | string | no | yes | — | — |
-| `habitat` | category | yes | yes | `settlement`, `wild`, `unknown` | Settlement / wild / unknown; unknown is excluded from the contrast |
+| `habitat` | category | yes | yes | `settlement`, `agricultural`, `greenspace`, `industrial`, `wild`, `unknown` | Settlement / wild / unknown; unknown is excluded from the contrast |
 | `habitat_raw` | string | no | yes | — | Verbatim source value |
 | `latitude` | float | no | yes | — | — |
 | `longitude` | float | no | yes | — | — |
@@ -123,4 +123,4 @@ Generated from `sieve.core.schema`. Do not edit by hand.
 | `source_table` | string | no | yes | — | — |
 | `source_column` | string | no | yes | — | — |
 | `evidence` | string | no | yes | — | — |
-| `provenance` | string | no | yes | — | — |
+| `produced_by` | string | no | yes | — | — |

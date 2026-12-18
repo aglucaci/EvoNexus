@@ -34,7 +34,7 @@ import pandas as pd
 
 from sieve.bayesian.predict import PosteriorPredictor, expit
 from sieve.core.io import read_json, read_table, write_json, write_table
-from sieve.core.provenance import RunRecord
+from sieve.core.run_record import RunRecord
 
 CONNECTIVITY_CAVEAT = (
     "Expected co-detection under the fitted model for a common sampling design. "

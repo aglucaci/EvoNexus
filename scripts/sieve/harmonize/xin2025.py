@@ -364,9 +364,9 @@ def run_build_xin2025(
     mapping_config: str = "metadata_mapping",
     filters_config: str = "viral_filters",
 ) -> dict[str, Any]:
-    """Build the canonical tables and write them, with provenance."""
+    """Build the canonical tables and write them, with a run record."""
     from sieve.core.io import write_json, write_table
-    from sieve.core.provenance import RunRecord
+    from sieve.core.run_record import RunRecord
     from sieve.core.schema import check_foreign_keys, validate_table
 
     out = Path(out_dir)

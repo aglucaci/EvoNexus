@@ -83,7 +83,7 @@ tables:
   Table2:  {title: "Posterior habitat contrasts", requires: [habitat_contrast]}
   Table3:  {title: "Viral lineage and host-sharing connectivity summaries", requires: [connectivity]}
   Table4:  {title: "Model predictive comparison and calibration", requires: [model_comparison, cross_validation]}
-  S1:      {title: "Data availability, provenance and exclusions", requires: [manifest, qc_report]}
+  S1:      {title: "Data availability, sources and exclusions", requires: [manifest, qc_report]}
   S2:      {title: "Priors and parameter recovery", requires: [prior_check, parameter_recovery]}
   S3:      {title: "MCMC and posterior predictive diagnostics", requires: [diagnostics]}
   S4:      {title: "Molecular evolution and selection", requires: [selection_results]}

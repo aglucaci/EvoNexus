@@ -521,7 +521,7 @@ def build_xiang2026(
             "source_table": LIBRARIES_FILE,
             "source_column": "Library",
             "evidence": "published library identifier carried through unchanged",
-            "provenance": "sieve.harmonize.xiang2026",
+            "produced_by": "sieve.harmonize.xiang2026",
         }
     )
 
@@ -578,9 +578,9 @@ def run_build_xiang2026(
     mapping_config: str = "metadata_mapping",
     filters_config: str = "viral_filters",
 ) -> dict[str, Any]:
-    """Build the canonical tables and write them, with provenance."""
+    """Build the canonical tables and write them, with a run record."""
     from sieve.core.io import write_json, write_table
-    from sieve.core.provenance import RunRecord
+    from sieve.core.run_record import RunRecord
     from sieve.core.schema import check_foreign_keys, validate_table
 
     out = Path(out_dir)

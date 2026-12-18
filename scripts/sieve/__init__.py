@@ -1,4 +1,4 @@
-"""Sieve — provenance-aware pipeline for virome ecology and evolution.
+"""Sieve — auditable pipeline for virome ecology and evolution.
 
 The package is organized so that every manuscript output can be traced back
 through posterior draws, model inputs, harmonized records and the original

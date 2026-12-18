@@ -323,7 +323,7 @@ def test_duplicate_library_identifiers_are_refused(tmp_path, s2, runinfo):
 
 def test_a_missing_spreadsheet_names_the_cdn(tmp_path):
     (tmp_path / "empty").mkdir()
-    with pytest.raises(DepositError, match="ars.els-cdn.com"):
+    with pytest.raises(DepositError, match=r"ars\.els-cdn\.com"):
         load_deposit(tmp_path / "empty")
 
 

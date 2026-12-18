@@ -6,6 +6,38 @@ All notable changes to Sieve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The word "provenance" is gone from the repository** — 38 uses across 27
+  files, in four different roles, each replaced with the plainer term for
+  what it actually meant:
+  - `sieve/core/provenance.py` -> `sieve/core/run_record.py`. The module's
+    own first line already said "Run records"; only its filename disagreed.
+  - The crosswalk's `provenance` column -> **`produced_by`**, which is what it
+    holds: the module that wrote the mapping. It sits beside `source_table`
+    and `source_column`, where a second "source"-ish word would have been
+    worse than the one removed.
+  - `_provenance_report` -> `_run_report`, and the report's `## Provenance`
+    heading -> `## Run record`.
+  - Prose: "provenance-aware pipeline" -> "auditable pipeline"; "data
+    provenance" -> "data sources"; figure S1's title now reads "Data
+    availability, sources and exclusions".
+  `docs/DATA_DICTIONARY.md` was regenerated from the schema rather than
+  hand-edited.
+
+  **This renames a column in the canonical `crosswalk` table.** Anything
+  already built under the old name must be rebuilt; `data/processed/**` is
+  gitignored and regenerable, so nothing committed carries it.
+
+### Fixed
+- **The CI lint job was failing, and had been.** `ruff check scripts tests`
+  reported four RUF043 errors: `pytest.raises(match=...)` patterns containing
+  unescaped `.`, which silently matched any character. Now raw strings with
+  the dots escaped, so the patterns assert what they appear to assert.
+- **`environment.yml` pinned ruff to `>=0.3`**, so a fresh environment got
+  whatever was newest and disagreed with CI about what was clean — the exact
+  hazard `ruff.toml` documents. Pinned to `==0.17.4`, matching
+  `requirements-ci.txt`.
+
 ### Added
 - **`pyproject.toml`, and a real `sieve` command.** The package had no build
   metadata, so there was no way to install it: every documented invocation

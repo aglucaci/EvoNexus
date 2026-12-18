@@ -468,7 +468,7 @@ def cmd_fetch(args) -> int:
 
 def cmd_engines(args: argparse.Namespace) -> int:
     from sieve.bayesian.fit import available_engines
-    from sieve.core.provenance import record_environment
+    from sieve.core.run_record import record_environment
 
     _print({"engines": available_engines(), "environment": record_environment()})
     return 0

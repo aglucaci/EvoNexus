@@ -77,7 +77,7 @@ def record_environment() -> dict[str, Any]:
 
 @dataclass
 class RunRecord:
-    """Accumulates provenance for one pipeline step and writes it as JSON."""
+    """Accumulates the run record for one pipeline step and writes it as JSON."""
 
     step: str
     params: dict[str, Any] = field(default_factory=dict)

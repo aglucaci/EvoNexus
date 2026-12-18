@@ -1,4 +1,4 @@
-"""Driver for manuscript production, plus the overall provenance report."""
+"""Driver for manuscript production, plus the overall run report."""
 
 from __future__ import annotations
 
@@ -7,15 +7,15 @@ from typing import Any
 
 from sieve.core.config import load_config
 from sieve.core.io import write_json, write_text
-from sieve.core.provenance import RunRecord, record_environment
+from sieve.core.run_record import RunRecord, record_environment
 from sieve.reporting.artifacts import ArtifactStore
 from sieve.reporting.figures import build_figures
 from sieve.reporting.legends import build_legends
 from sieve.reporting.tables import build_tables
 
 
-def _provenance_report(store: ArtifactStore, figures: dict[str, Any],
-                       tables: dict[str, Any]) -> str:
+def _run_report(store: ArtifactStore, figures: dict[str, Any],
+                tables: dict[str, Any]) -> str:
     synthetic = store.is_synthetic()
     status = store.bayesian_status() or {}
     qc = store.qc() or {}
@@ -24,7 +24,7 @@ def _provenance_report(store: ArtifactStore, figures: dict[str, Any],
         lines += ["> **SYNTHETIC DATA — software validation only. "
                   "Nothing below is a scientific result.**", ""]
 
-    lines += ["## Provenance", ""]
+    lines += ["## Run record", ""]
     env = record_environment()
     lines += [
         f"- Generated: {env['timestamp_utc']}",
@@ -118,7 +118,7 @@ def run_reporting(
     tables = build_tables(store, config, out)
     legends = build_legends(store, config, figures, out)
 
-    report_path = write_text(_provenance_report(store, figures, tables),
+    report_path = write_text(_run_report(store, figures, tables),
                              out / "manuscript" / "analysis_report.md")
     manifest = {
         "synthetic": is_synthetic,

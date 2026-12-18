@@ -166,7 +166,7 @@ class ArtifactStore:
     def manifest(self) -> dict[str, Any] | None:
         return self.json("acquisition", "manifest.json")
 
-    # -- provenance -------------------------------------------------------
+    # -- run record -------------------------------------------------------
     def is_synthetic(self) -> bool:
         for doc in (self.bayesian_status(), self.qc(), self.matrix_metadata(),
                     self.manifest()):

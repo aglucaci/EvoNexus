@@ -64,7 +64,10 @@ dependencies:
   - nextflow>=23.10
   - pytest>=7.4
   - pytest-cov>=4.1
-  - ruff>=0.3
+  # Pinned to match requirements-ci.txt, not floating: ruff 0.17 enabled new
+  # default rules and failed code that had not changed. A dev environment that
+  # disagrees with CI about what is clean is worse than no linter.
+  - ruff==0.17.4
 
 # Removed 2026-12-18: networkx, biopython, xarray and netcdf4 were declared
 # here but imported nowhere in the package, in bin/, or in any Nextflow

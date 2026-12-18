@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use Sieve, please cite it and cite the underlying public datasets separately."
 title: "Sieve: evolutionary and ecological networks of viral host sharing"
 abstract: >-
-  A provenance-aware Nextflow DSL2 pipeline for Bayesian inference of
+  An auditable Nextflow DSL2 pipeline for Bayesian inference of
   habitat-associated viral RNA detection and cross-host connectivity from
   public metatranscriptomic datasets, with automated manuscript outputs.
 type: software

@@ -23,7 +23,7 @@ import pandas as pd
 
 from sieve.core.config import load_config
 from sieve.core.io import write_json, write_table
-from sieve.core.provenance import RunRecord
+from sieve.core.run_record import RunRecord
 from sieve.evolution import tools
 from sieve.evolution.audit import (
     a3_verdict,

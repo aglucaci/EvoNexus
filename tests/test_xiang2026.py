@@ -168,7 +168,7 @@ def test_shipped_registry_lists_twelve_missing_rows():
 
 def test_repair_rows_must_come_from_the_registry():
     empty = {"candidates": {"wuhan_shenzhen_megacities": {}}}
-    with pytest.raises(ValueError, match="repair.missing_rows"):
+    with pytest.raises(ValueError, match=r"repair\.missing_rows"):
         repair_rows_from_registry(empty)
 
 
@@ -263,7 +263,7 @@ def test_every_table_validates_against_the_canonical_schema(built):
 
 def test_missing_file_fails_loudly(tmp_path):
     (tmp_path / "empty").mkdir()
-    with pytest.raises(DepositError, match="supplementary_data_1.xlsx"):
+    with pytest.raises(DepositError, match=r"supplementary_data_1\.xlsx"):
         build_xiang2026(tmp_path / "empty")
 
 

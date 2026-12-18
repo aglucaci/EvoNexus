@@ -20,7 +20,7 @@ from sieve.acquire import sources
 from sieve.acquire.inventory import inventory_directory, write_inventory
 from sieve.core.config import load_config
 from sieve.core.io import sha256_file, write_json
-from sieve.core.provenance import RunRecord, utc_now
+from sieve.core.run_record import RunRecord, utc_now
 
 MODES = ("processed_only", "raw_reads")
 

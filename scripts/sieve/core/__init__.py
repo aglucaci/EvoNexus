@@ -1,4 +1,4 @@
-"""Shared infrastructure: configuration, tabular IO, schema, provenance."""
+"""Shared infrastructure: configuration, tabular IO, schema, run records."""
 
 from sieve.core.config import load_config, load_yaml, resolve_variant
 from sieve.core.io import (
@@ -10,7 +10,7 @@ from sieve.core.io import (
     write_json,
     write_table,
 )
-from sieve.core.provenance import RunRecord, record_environment
+from sieve.core.run_record import RunRecord, record_environment
 from sieve.core.schema import CANONICAL_SCHEMAS, SchemaError, validate_table
 
 __all__ = [

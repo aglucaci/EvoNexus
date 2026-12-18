@@ -122,7 +122,7 @@ def test_a_changed_sheet_layout_is_refused(tmp_path):
 
 
 def test_a_missing_deposit_says_where_to_get_it(tmp_path):
-    with pytest.raises(DepositError, match="static-content.springer.com"):
+    with pytest.raises(DepositError, match=r"static-content\.springer\.com"):
         load_deposit(tmp_path)
 
 

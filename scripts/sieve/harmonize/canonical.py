@@ -116,7 +116,7 @@ def _crosswalk_rows(entity: str, ids: pd.Series, source_table: str | None,
             "source_table": source_table,
             "source_column": source_column,
             "evidence": evidence,
-            "provenance": "sieve.harmonize.canonical",
+            "produced_by": "sieve.harmonize.canonical",
         }
     )
 
@@ -571,7 +571,7 @@ def build_canonical(raw_dir: str | Path, mapping: ResolvedMapping,
                                          if "libraries" in mapping.entities else None),
                         "source_column": "sra_run",
                         "evidence": "library metadata links the SRA run to the library",
-                        "provenance": "sieve.harmonize.canonical",
+                        "produced_by": "sieve.harmonize.canonical",
                     }
                 )
             )
@@ -580,7 +580,7 @@ def build_canonical(raw_dir: str | Path, mapping: ResolvedMapping,
         pd.concat(crosswalk_parts, ignore_index=True)
         if crosswalk_parts
         else pd.DataFrame(columns=["entity", "source_id", "canonical_id", "source_table",
-                                   "source_column", "evidence", "provenance"])
+                                   "source_column", "evidence", "produced_by"])
     ).drop_duplicates(subset=["entity", "source_id", "canonical_id"]).reset_index(drop=True)
 
     diagnostics = {

@@ -136,7 +136,7 @@ def test_ineligible_viral_families_are_excluded(tables):
         assert insect["eligibility_reason"].str.contains("excluded").all()
 
 
-def test_crosswalk_records_source_provenance(tables):
+def test_crosswalk_records_what_produced_each_mapping(tables):
     cw = tables["crosswalk"]
     assert len(cw) > 0
     assert set(["entity", "source_id", "canonical_id", "source_table"]).issubset(cw.columns)

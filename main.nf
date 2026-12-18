@@ -2,7 +2,7 @@
 /*
  * Sieve — evolutionary and ecological networks of viral host sharing.
  *
- * The pipeline is deliberately gated. Data provenance and sample
+ * The pipeline is deliberately gated. Data sources and sample
  * harmonization are validated before any Bayesian model runs, because an
  * incorrect relationship between an SRA run, a sequencing library, an animal
  * species and a viral lineage would invalidate every downstream estimate.

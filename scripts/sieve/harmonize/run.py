@@ -7,7 +7,7 @@ from typing import Any
 
 from sieve.core.config import load_config
 from sieve.core.io import read_json, write_json, write_table
-from sieve.core.provenance import RunRecord
+from sieve.core.run_record import RunRecord
 from sieve.core.schema import check_foreign_keys, validate_table
 from sieve.harmonize.canonical import build_canonical
 from sieve.harmonize.mapping import MappingError, resolve_mapping, write_mapping_report

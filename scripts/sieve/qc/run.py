@@ -9,7 +9,7 @@ import pandas as pd
 
 from sieve.core.config import load_config
 from sieve.core.io import read_table, write_json, write_table, write_text
-from sieve.core.provenance import RunRecord
+from sieve.core.run_record import RunRecord
 from sieve.qc.gates import GateReport, evaluate_gates
 
 TABLE_NAMES = ("sites", "hosts", "libraries", "viruses", "detections", "ecology", "crosswalk")

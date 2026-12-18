@@ -13,7 +13,7 @@ Every pipeline step writes a `run_record_<step>.json` next to its outputs:
 Acquisition additionally writes a permanent `manifest.json` (repository
 identifiers, filenames, URLs, UTC retrieval dates, checksums, deposit
 versions and licenses), and the reporting step writes
-`manuscript/analysis_report.md`, which carries the provenance table, the gate
+`manuscript/analysis_report.md`, which carries the run-record table, the gate
 summary and an explicit list of anything that was not generated.
 
 ## Seeds
