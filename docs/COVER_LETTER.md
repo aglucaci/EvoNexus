@@ -80,8 +80,9 @@ We have no competing interests to declare.
 
 Yours sincerely,
 
-A. Lucaci
-Weill Cornell Medicine
+Alexander G. Lucaci
+Weill Cornell Medicine, New York, NY, USA
+agl4001@med.cornell.edu
 
 ---
 
@@ -110,8 +111,13 @@ Weill Cornell Medicine
    fit — the claims are empirical. Frontiers charges an APC on acceptance;
    confirm the fee and any institutional waiver before submitting.
 
-4. **Author list and affiliation are placeholders** in both the manuscript and
-   this letter.
+4. **Author list and affiliation are final**: single author, Alexander G.
+   Lucaci, Weill Cornell Medicine, New York, NY, USA, corresponding at
+   agl4001@med.cornell.edu. The middle initial follows the author's own
+   publication record (Gao et al. 2026 lists "Lucaci AG"); `CITATION.cff`
+   gives the given name without it. Still absent, and needed by most
+   journals at submission: an ORCID, a funding statement, and a
+   department or division line if the journal requires one.
 
 5. **Repository.** Renamed to `aglucaci/Sieve` on 2026-12-19 so the code and
    the project share a name; the old `aglucaci/EvoNexus` URL 301-redirects and

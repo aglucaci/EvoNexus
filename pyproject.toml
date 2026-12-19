@@ -9,7 +9,7 @@ description = "Hierarchical Bayesian modelling of viral detection across habitat
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "A. Lucaci" }]
+authors = [{ name = "Alexander G. Lucaci", email = "agl4001@med.cornell.edu" }]
 keywords = ["virology", "metagenomics", "bayesian", "ecology", "reproducibility"]
 
 # Only what the package actually imports. `openpyxl` is not optional: every

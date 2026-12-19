@@ -1,16 +1,17 @@
 # Can public viromes bridge viral ecology and human health? A pre-specified, gated reanalysis of the settlement-versus-wild contrast
 
-**A. Lucaci**
+**Alexander G. Lucaci**
 
 *Weill Cornell Medicine, New York, NY, USA*
+
+**Correspondence:** Alexander G. Lucaci, agl4001@med.cornell.edu
 
 > **Draft status.** Every number in this manuscript is read from the
 > artifacts in `results/`, and was last checked against them on 2026-12-19
 > by the comparison in `scripts/` rather than by hand. Nothing here is a
 > released estimate: both library-level deposits are stopped by a critical
 > data gate, and every posterior reported below was obtained by overriding
-> that stop with `--despite-gates`. The affiliation line and author list are
-> placeholders.
+> that stop with `--despite-gates`.
 
 ---
 

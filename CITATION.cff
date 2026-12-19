@@ -9,11 +9,11 @@ type: software
 version: 0.1.0
 date-released: "2026-11-08"
 license: MIT
-repository-code: "https://github.com/aglucaci/sieve"
+repository-code: "https://github.com/aglucaci/Sieve"
 authors:
   - family-names: Lucaci
-    given-names: Alexander
-    affiliation: "Weill Cornell Medicine"
+    given-names: Alexander G.
+    affiliation: "Weill Cornell Medicine, New York, NY, USA"
     email: agl4001@med.cornell.edu
 keywords:
   - bioinformatics
