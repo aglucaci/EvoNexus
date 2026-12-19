@@ -123,6 +123,15 @@ class ArtifactStore:
     def sensitivity(self) -> pd.DataFrame | None:
         return self.table("bayesian", "sensitivity")
 
+    def draw_sensitivity(self) -> pd.DataFrame | None:
+        """The contrast refitted over a grid of chain lengths and seeds.
+
+        Absent for most deposits: it is written only by
+        ``scripts/draw_sensitivity.py``, which is run when a result's
+        dependence on sampler settings is itself in question.
+        """
+        return self.table("bayesian", "draw_sensitivity")
+
     def model_comparison(self) -> pd.DataFrame | None:
         return self.table("bayesian", "model_comparison")
 

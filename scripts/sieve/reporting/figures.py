@@ -8,6 +8,7 @@ watermarked across every panel.
 
 from __future__ import annotations
 
+import textwrap
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -51,10 +52,16 @@ def _new_figure(style: dict[str, Any]) -> plt.Figure:
     )
 
 
-def _grid(fig: plt.Figure, hspace: float = 0.62, wspace: float = 0.42) -> GridSpec:
-    """A 2x2 grid that leaves room for the takeaway band and panel captions."""
+def _grid(fig: plt.Figure, hspace: float = 0.55, wspace: float = 0.40) -> GridSpec:
+    """A 2x2 grid that leaves room for the takeaway band and panel captions.
+
+    The gap between the rows is sized for a three-line caption and no more.
+    An earlier version reserved enough for six, which left a band of empty
+    paper across the middle of every figure and shrank the panels that carry
+    the actual evidence.
+    """
     return GridSpec(2, 2, figure=fig, hspace=hspace, wspace=wspace,
-                    top=0.845, bottom=0.155, left=0.10, right=0.96)
+                    top=0.845, bottom=0.145, left=0.105, right=0.965)
 
 
 def _takeaway(fig: plt.Figure, text: str) -> None:
@@ -70,10 +77,26 @@ def _takeaway(fig: plt.Figure, text: str) -> None:
                    "edgecolor": "#BBD0D6", "linewidth": 0.7})
 
 
-def _caption(ax: plt.Axes, text: str) -> None:
-    """What this panel means, under the panel, in words not jargon."""
-    ax.text(0.0, -0.30, text, transform=ax.transAxes, fontsize=5.3,
-            color="#50646C", va="top", ha="left", wrap=True)
+def _caption(ax: plt.Axes, text: str, lead: str | None = None,
+             lead_color: str = "#3B6EA5") -> None:
+    """What this panel means, under the panel, in words not jargon.
+
+    Sits close under the axis so it reads as that panel's caption rather than
+    as a stray paragraph. ``wrap`` is deliberately off: these strings carry
+    their own line breaks, and matplotlib's wrapping ignores them and then
+    overruns the panel below.
+
+    ``lead`` is a short bold headline for the panel -- a count a reader should
+    take away. It goes here rather than beside the title, where it printed on
+    top of the title and neither string could be read.
+    """
+    y = -0.235
+    if lead:
+        ax.text(0.0, y, lead, transform=ax.transAxes, fontsize=6.2,
+                fontweight="bold", color=lead_color, va="top", ha="left")
+        y -= 0.062
+    ax.text(0.0, y, text, transform=ax.transAxes, fontsize=5.4,
+            color="#50646C", va="top", ha="left", linespacing=1.5)
 
 
 def _panel_label(ax: plt.Axes, letter: str) -> None:
@@ -86,19 +109,63 @@ def _watermark(fig: plt.Figure, text: str) -> None:
              ha="center", va="center", rotation=30, zorder=1000)
 
 
-def _not_generated(fig: plt.Figure, title: str, missing: list[str]) -> None:
+def _not_generated(fig: plt.Figure, title: str, missing: list[str],
+                   would_show: str | None = None,
+                   requires: list[str] | None = None) -> None:
+    """A figure that could not be drawn, laid out as deliberately as one that could.
+
+    An absent figure is a finding in this project, not an accident, so the page
+    says what the figure would have answered, what was missing, and what would
+    produce it. A bare "NOT GENERATED" tells a reader only that something broke.
+    """
     fig.clf()
     ax = fig.add_subplot(111)
     ax.axis("off")
-    ax.text(0.5, 0.72, title, ha="center", va="center", fontsize=11, fontweight="bold")
-    ax.text(0.5, 0.58, "NOT GENERATED", ha="center", va="center", fontsize=16,
-            color="#B4503C", fontweight="bold")
-    ax.text(
-        0.5, 0.40,
-        "Required analysis outputs are unavailable:\n" + "\n".join(f"• {m}" for m in missing),
-        ha="center", va="top", fontsize=8,
-    )
-    ax.text(0.5, 0.06,
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+
+    ax.text(0.5, 0.965, title, ha="center", va="top", fontsize=10,
+            fontweight="bold")
+    if would_show:
+        ax.text(0.5, 0.905, would_show, ha="center", va="top", fontsize=7.4,
+                color="#1F3A44", wrap=True,
+                bbox={"boxstyle": "round,pad=0.55", "facecolor": "#EEF3F5",
+                      "edgecolor": "#BBD0D6", "linewidth": 0.7})
+
+    box_top, box_bottom = 0.76, 0.26
+    ax.add_patch(plt.Rectangle((0.10, box_bottom), 0.80, box_top - box_bottom,
+                               transform=ax.transAxes, facecolor="#FBFBFA",
+                               edgecolor="#C9C9C9", linewidth=0.8,
+                               linestyle=(0, (4, 3)), zorder=0))
+    ax.text(0.5, box_top - 0.05, "NOT GENERATED", ha="center", va="center",
+            fontsize=13, color="#B4503C", fontweight="bold")
+    ax.text(0.5, box_top - 0.10, "because the inputs it needs do not exist",
+            ha="center", va="center", fontsize=7, color="#50646C", style="italic")
+
+    # matplotlib's wrap=True wraps to the figure, not to this box, so long
+    # entries ran out past the dashed border. Wrap them here instead.
+    def bullets(y: float, items: list[str]) -> float:
+        for item in items:
+            wrapped = textwrap.wrap(item, width=86) or [item]
+            ax.text(0.175, y, "\u2013", ha="left", va="top", fontsize=6.8,
+                    color="#3A3A3A")
+            ax.text(0.195, y, "\n".join(wrapped), ha="left", va="top",
+                    fontsize=6.8, color="#3A3A3A", linespacing=1.45)
+            y -= 0.030 + 0.027 * len(wrapped)
+        return y
+
+    y = box_top - 0.17
+    ax.text(0.16, y, "Missing", ha="left", va="top", fontsize=7.2,
+            fontweight="bold", color="#1F3A44")
+    y = bullets(y - 0.042, missing)
+
+    if requires:
+        y -= 0.030
+        ax.text(0.16, y, "What would produce it", ha="left", va="top",
+                fontsize=7.2, fontweight="bold", color="#1F3A44")
+        y = bullets(y - 0.042, requires)
+
+    ax.text(0.5, 0.05,
             "No sample size, interval or conclusion is shown because none was computed.",
             ha="center", va="center", fontsize=7, style="italic", color="#555555")
 
@@ -119,10 +186,62 @@ def _save(fig: plt.Figure, out_dir: Path, name: str, style: dict[str, Any]) -> l
 # ---------------------------------------------------------------------------
 # Figure 1 — the result
 # ---------------------------------------------------------------------------
+#: How each deposit is named on a figure. A directory name is an identifier,
+#: not a label: a reader should see whose data this is without a key.
+DISPLAY_NAMES = {
+    "he2022_game_animals": "He 2022 \u00b7 game animals",
+    "wuhan_shenzhen_megacities": "Xiang 2026 \u00b7 Wuhan\u2013Shenzhen",
+    "shandong_vector_surveillance": "Sun 2024 \u00b7 Shandong",
+    "xin2025_guangdong": "Xin 2025 \u00b7 Guangdong",
+}
+
+
+#: What each gate actually checks. A reader cannot be expected to carry
+#: "G5" in their head, and a figure that needs a key is a figure that failed.
+GATE_NAMES = {
+    "G1": "identifiers",
+    "G2": "biological\nstructure",
+    "G3": "detection\nvalidity",
+    "G4": "exposure",
+    "G5": "overlap",
+    "G6": "sample\ndependence",
+    "G7": "viral\nclassification",
+}
+
+
+#: The exclusion waterfall's stage names, shortened for an axis. The full
+#: wording stays in the source table, which is what anyone checking reads.
+STAGE_SHORT = {
+    "Single documented host species": "Single host\nspecies",
+    "Eligible viral lineages": "Eligible\nlineages",
+    "Source records": "Source\nrecords",
+    "Known habitat": "Known\nhabitat",
+    "Assessable cells": "Assessable\ncells",
+}
+
+
+def _abbrev_species(name: str) -> str:
+    """``Arctonyx collaris`` -> ``A. collaris``.
+
+    Full binomials rotated on an x axis run down into the panel caption. The
+    y axis of the same matrix carries them in full, so nothing is lost.
+    """
+    parts = str(name).split()
+    if len(parts) >= 2 and parts[0][:1].isalpha():
+        return f"{parts[0][0]}. {' '.join(parts[1:])}"
+    return str(name)
+
+
+def _pretty_variant(name: str) -> str:
+    """A configuration key is not a label; a reader should not decode one."""
+    return str(name).replace("_", " ")
+
+
 def _dataset_label(store: ArtifactStore) -> str:
     meta = store.matrix_metadata() or {}
     name = meta.get("dataset") or (store.qc() or {}).get("dataset")
-    return str(name) if name else Path(store.root).name
+    key = str(name) if name else Path(store.root).name
+    return DISPLAY_NAMES.get(key, key.replace("_", " "))
 
 
 def _overall_contrast(store: ArtifactStore) -> dict[str, Any] | None:
@@ -224,7 +343,9 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             [palette.get("wild", "#2F6B5E"), "#C9A227", palette.get("settlement", "#B4503C")]),
             vmin=0, vmax=2)
         ax.set_xticks(range(len(gate_ids)))
-        ax.set_xticklabels(gate_ids, fontsize=5.5)
+        ax.set_xticklabels(
+            [f"{g}\n{GATE_NAMES.get(g, '')}".rstrip() for g in gate_ids],
+            fontsize=4.4, linespacing=1.25)
         ax.set_yticks(range(len(labels)))
         ax.set_yticklabels(labels, fontsize=5.5)
         margin_rows: list[dict[str, Any]] = []
@@ -316,15 +437,24 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.bar(np.arange(len(cells)) + i * width, cells, width=width,
                label=_dataset_label(s_), color=colour)
         kept = cells[-1] / cells[0] if cells and cells[0] else float("nan")
+        # Anchored above the bar in axes-fraction space rather than at the
+        # bar's own height: on a log axis the shorter deposit's label landed
+        # under the axis and was clipped.
         ax.annotate(f"{kept:.0%} kept", (len(cells) - 1 + i * width, cells[-1]),
-                    fontsize=5, ha="center", va="bottom",
-                    xytext=(0, 3), textcoords="offset points", color=colour)
+                    fontsize=5.2, ha="center", va="bottom", fontweight="bold",
+                    xytext=(0, 4), textcoords="offset points", color=colour,
+                    annotation_clip=False)
         sources[f"Figure1d_exclusions_{i}"] = w
         drew = True
     if drew:
         ax.set_xticks(np.arange(len(stages)) + width * (len(stores) - 1) / 2)
-        ax.set_xticklabels(stages, rotation=32, ha="right", fontsize=4.5)
+        ax.set_xticklabels([STAGE_SHORT.get(s, s) for s in stages],
+                           rotation=0, ha="center", fontsize=4.6,
+                           linespacing=1.25)
         ax.set_yscale("log")
+        # Minor decade labels (2x10^3, 6x10^3, ...) crowd a short axis for no
+        # gain; the bars carry their own counts in the source table.
+        ax.get_yaxis().set_minor_formatter(plt.NullFormatter())
         ax.legend(frameon=False, fontsize=5)
     else:
         ax.axis("off")
@@ -341,7 +471,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         "95% credible interval contains zero, and neither deposit passes the "
         "quality gates that decide whether the comparison is admissible at all. "
         "Neither holds both arms of the settlement-versus-wild question."))
-    fig.text(0.5, 0.022,
+    fig.text(0.5, 0.012,
              "Both deposits are stopped by a critical quality gate; the posteriors "
              "shown were fitted under --despite-gates and are not released estimates.",
              ha="center", fontsize=5.5, style="italic", color="#555555")
@@ -380,19 +510,43 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     per_site = libs.groupby("site_id").size().rename("n_libraries").reset_index()
     geo = sites.merge(per_site, on="site_id", how="left").fillna({"n_libraries": 0})
     exposed, reference = store.contrast_levels()
-    for habitat, colour in ((exposed, palette.get("settlement", "#B4503C")),
-                            (reference, palette.get("wild", "#2F6B5E")),
-                            ("unknown", palette.get("light", "#C9C9C9"))):
-        sub = geo[geo["habitat"] == habitat]
-        if not len(sub):
-            continue
-        ax.scatter(sub["longitude"], sub["latitude"], s=6 + 2.2 * sub["n_libraries"],
-                   c=colour, alpha=0.8, edgecolors="white", linewidths=0.4, label=habitat)
-    ax.set_xlabel("Longitude")
-    ax.set_ylabel("Latitude")
-    ax.set_title("Sampling sites (point area = libraries)", fontsize=7)
-    _caption(ax, "Where the libraries came from. If one habitat sits entirely in one place,\nhabitat and place cannot be told apart. An empty panel means the deposit\npublished no usable coordinates.")
-    ax.legend(frameon=False, fontsize=6, loc="best")
+    placed = geo.dropna(subset=["longitude", "latitude"])
+    placed = placed[np.isfinite(placed["longitude"]) & np.isfinite(placed["latitude"])]
+    if len(placed):
+        for habitat, colour in ((exposed, palette.get("settlement", "#B4503C")),
+                                (reference, palette.get("wild", "#2F6B5E")),
+                                ("unknown", palette.get("light", "#C9C9C9"))):
+            sub = placed[placed["habitat"] == habitat]
+            if not len(sub):
+                continue
+            ax.scatter(sub["longitude"], sub["latitude"], s=6 + 2.2 * sub["n_libraries"],
+                       c=colour, alpha=0.8, edgecolors="white", linewidths=0.4,
+                       label=habitat)
+        ax.set_xlabel("Longitude")
+        ax.set_ylabel("Latitude")
+        ax.set_title("Sampling sites (point area = libraries)", fontsize=7)
+        ax.legend(frameon=False, fontsize=6, loc="best")
+        _caption(ax, "Where the libraries came from. If one habitat sits entirely in one\n"
+                     "place, habitat and place cannot be told apart.")
+    else:
+        # Blank axes with invented limits read as a plotting failure. Say what
+        # is absent, and what follows from its absence.
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_color("#C9C9C9")
+            spine.set_linestyle((0, (3, 3)))
+        ax.text(0.5, 0.60, "No coordinates published", ha="center", va="center",
+                transform=ax.transAxes, fontsize=8, fontweight="bold",
+                color=palette.get("settlement", "#B4503C"))
+        ax.text(0.5, 0.42,
+                f"{len(geo)} sites, none with usable\nlongitude and latitude",
+                ha="center", va="center", transform=ax.transAxes, fontsize=6.4,
+                color="#50646C")
+        ax.set_title("Sampling sites", fontsize=7)
+        _caption(ax, "Without coordinates, habitat and place cannot be told apart by\n"
+                     "inspection, and gate G6's spatial check cannot run. The deposit's\n"
+                     "sites are named but not located.")
     sources["Figure2d_sites"] = geo
 
     # (b) host x habitat overlap
@@ -422,16 +576,18 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     for label, ok in zip(ax.get_yticklabels(), shared):
         label.set_color(palette.get("accent", "#3B6EA5") if ok else "#8A8A8A")
     n_shared = sum(shared)
-    ax.text(1.0, 1.04, f"{n_shared} species at both poles", transform=ax.transAxes,
-            ha="right", va="bottom", fontsize=5.5,
-            color=palette.get("accent", "#3B6EA5"))
     for i in range(display.shape[0]):
         for j in range(display.shape[1]):
             v = int(display.iat[i, j])
             ax.text(j, i, str(v), ha="center", va="center", fontsize=5,
                     color="white" if v > display.to_numpy().max() * 0.55 else "black")
     ax.set_title("Libraries per host species and habitat", fontsize=7)
-    _caption(ax, "The panel that decides whether this is a fair comparison. A species with\nlibraries in both columns (marked) can be compared across habitats; one\nfound in a single column contributes only a between-species difference.")
+    _caption(ax, "The panel that decides whether this is a fair comparison. A species\n"
+                 "with libraries in both habitat columns (marked) can be compared\n"
+                 "across habitats; one found in a single column contributes only a\n"
+                 "between-species difference.",
+             lead=f"{n_shared} of {len(shared)} species at both poles",
+             lead_color=palette.get("accent", "#3B6EA5"))
     sources["Figure2b_overlap"] = overlap.reset_index()
 
     # (c) sequencing effort
@@ -522,6 +678,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     exposed, reference = store.contrast_levels()
     gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
+    ladder_lead: str | None = None
 
     # (a) raw rates
     ax = fig.add_subplot(gs[0, 0])
@@ -605,11 +762,12 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         # The step from M2 to M3 is the habitat term; M1 to M2 is site alone.
         gains = {m: e for m, e in zip(order["model"], order["elpd_loo"])}
         if "M2" in gains and "M3" in gains:
-            ax.text(0.02, -0.26,
-                    f"site alone (M1 to M2): "
-                    f"{gains.get('M2', 0) - gains.get('M1', 0):+.1f} ELPD  ·  "
-                    f"habitat (M2 to M3): {gains['M3'] - gains['M2']:+.1f} ELPD",
-                    transform=ax.transAxes, fontsize=5.5, color="#555555")
+            # Printed as the caption's lead, not as free text at -0.26, where
+            # it landed on top of the caption's first line.
+            ladder_lead = (
+                f"site alone (M1→M2): "
+                f"{gains.get('M2', 0) - gains.get('M1', 0):+.1f} ELPD   ·   "
+                f"habitat (M2→M3): {gains['M3'] - gains['M2']:+.1f} ELPD")
         sources["Figure3d_ladder"] = comparison
     else:
         ax.axis("off")
@@ -619,7 +777,8 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     ax.set_title("Does the structure earn its place?", fontsize=7)
     _caption(ax, "Each rung adds structure to the model. A rung that moves the\n"
                  "score right predicts held-out data better. If site alone moved it\n"
-                 "as far as habitat, the signal would be geography, not habitat.")
+                 "as far as habitat, the signal would be geography, not habitat.",
+             lead=ladder_lead, lead_color="#50646C")
 
     _takeaway(fig, (
         "Raw detection rates are confounded by which species, tissues and sites "
@@ -689,8 +848,10 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                     fmt="o", markersize=3.5, linewidth=1.0, color=accent)
         ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
         ax.set_yticks(y)
-        ax.set_yticklabels([e[0] for e in entries], fontsize=5.5)
-        ax.invert_yaxis()
+        ax.set_yticklabels([_pretty_variant(e[0]) for e in entries], fontsize=6)
+        # Two rows in a tall panel otherwise sit pinned to its top and bottom
+        # edges, which reads as missing data. Pad the axis so they group.
+        ax.set_ylim(len(entries) - 0.5 + 0.9, -0.5 - 0.9)
         ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
         ax.set_title(title, fontsize=7)
         _caption(ax, "If the restricted estimate sits near the unrestricted one,\n"
@@ -713,8 +874,8 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                     fmt="s", markersize=3, linewidth=0.9, color=accent)
         ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
         ax.set_yticks(y)
-        ax.set_yticklabels([f"{str(d)[:5]} \u00b7 {v}" for d, v
-                            in zip(ok_rows["dimension"], ok_rows["variant"])], fontsize=5.5)
+        ax.set_yticklabels([f"{str(d)[:5]} \u00b7 {_pretty_variant(v)}" for d, v
+                            in zip(ok_rows["dimension"], ok_rows["variant"])], fontsize=5.8)
         ax.invert_yaxis()
     else:
         ax.axis("off")
@@ -736,21 +897,30 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     # (d) what could not be run, and why
     ax = fig.add_subplot(gs[1, 1])
     _panel_label(ax, "d")
-    ax.axis("off")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    for spine in ax.spines.values():
+        spine.set_color("#C9C9C9")
+        spine.set_linestyle((0, (3, 3)))
     if len(absent):
-        lines = [f"{r['variant']}: {r.get('reason') or 'not estimable'}"
+        lines = [f"{_pretty_variant(r['variant'])}: "
+                 f"{r.get('reason') or 'not estimable'}"
                  for _, r in absent.iterrows()]
         sources["Figure4d_absent"] = absent
     else:
         lines = ["every declared restriction was estimable"]
-    ax.text(0.0, 0.95, "Not estimable", fontsize=7, va="top", weight="bold")
-    for i, line in enumerate(lines):
-        ax.text(0.0, 0.78 - 0.16 * i, "\u2022 " + line, fontsize=5.5, va="top",
-                color="#B4503C", wrap=True)
-    ax.text(0.0, 0.08,
-            "An omitted analysis is not a passed one; these are shown so the\n"
-            "panels above are not read as covering them.",
-            fontsize=5, va="top", style="italic", color="#555555")
+    ax.text(0.5, 0.74, "Not estimable", fontsize=8.5, va="center", ha="center",
+            weight="bold", color=palette.get("settlement", "#B4503C"),
+            transform=ax.transAxes)
+    y = 0.60
+    for line in lines:
+        wrapped = textwrap.wrap(line, width=44) or [line]
+        ax.text(0.5, y, "\n".join(wrapped), fontsize=6.4, va="top", ha="center",
+                color="#3A3A3A", transform=ax.transAxes, linespacing=1.5)
+        y -= 0.07 * len(wrapped) + 0.04
+    _caption(ax, "An omitted analysis is not a passed one. These are named so the\n"
+                 "panels above are not read as covering them: a restriction that\n"
+                 "leaves no data cannot rule anything in or out.")
 
     fig.suptitle("Figure 4 \u00b7 What could explain it away?", fontsize=9, y=0.975)
     _takeaway(fig, (
@@ -806,6 +976,9 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02).set_label("detections", fontsize=5)
         sources["Figure6a_bipartite"] = pivot.reset_index()
     ax.set_title("Observed host × viral family detections", fontsize=7)
+    _caption(ax, "Raw positive counts, before any adjustment. Dark cells are as much a\n"
+                 "record of which species were sampled hardest as of which viruses\n"
+                 "they carry; panel b is the version that holds sampling fixed.")
 
     # (b) connectivity matrix
     ax = fig.add_subplot(gs[0, 1])
@@ -819,7 +992,8 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         C = np.asarray(matrices["mean"], dtype=float)
         im = ax.imshow(C, cmap="magma")
         ax.set_xticks(range(len(hosts)))
-        ax.set_xticklabels(hosts, rotation=40, ha="right", fontsize=5, style="italic")
+        ax.set_xticklabels([_abbrev_species(h) for h in hosts], rotation=40,
+                           ha="right", fontsize=4.8, style="italic")
         ax.set_yticks(range(len(hosts)))
         ax.set_yticklabels(hosts, fontsize=5, style="italic")
         fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02).set_label(
@@ -827,6 +1001,9 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         )
         sources["Figure6b_matrix"] = pd.DataFrame(C, index=hosts, columns=hosts).reset_index()
     ax.set_title(f"Posterior C(i,j) — {habitat}", fontsize=7)
+    _caption(ax, "Expected lineages two hypothetical libraries, one per species, would\n"
+                 "both be positive for if sequenced identically. Not a transmission\n"
+                 "rate: shared environment, diet or batch produce this too.")
 
     # (c) observed vs null
     ax = fig.add_subplot(gs[1, 0])
@@ -847,6 +1024,9 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     if perm is not None and len(perm):
         sources["Figure6c_permutation_null"] = perm
     ax.set_title("Connectivity against its null", fontsize=7)
+    _caption(ax, "Each point is a host pair. The dashed line is equality. Points above\n"
+                 "it are pairs whose shared detections the host × family term raises\n"
+                 "above what host and family alone would give.")
 
     # (d) connectivity vs phylogenetic distance
     ax = fig.add_subplot(gs[1, 1])
@@ -861,15 +1041,29 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.axis("off")
         sources["Figure6d_phylo"] = pd.DataFrame([phylo])
     else:
-        ax.axis("off")
-        ax.text(0.5, 0.5,
-                "Host phylogenetic distances not available\n"
-                f"({phylo.get('reason', 'no host phylogeny supplied')})",
-                ha="center", va="center", fontsize=6.5, color="#B4503C")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_color("#C9C9C9")
+            spine.set_linestyle((0, (3, 3)))
+        ax.text(0.5, 0.60, "Not computed", ha="center", va="center",
+                transform=ax.transAxes, fontsize=8, fontweight="bold",
+                color=palette.get("settlement", "#B4503C"))
+        ax.text(0.5, 0.44, str(phylo.get("reason", "no host phylogeny supplied")),
+                ha="center", va="center", transform=ax.transAxes, fontsize=6.2,
+                color="#50646C", wrap=True)
+        _caption(ax, "Whether related hosts share more viruses needs a host tree, and\n"
+                     "none was supplied. The association is left uncomputed rather\n"
+                     "than approximated by taxonomy.")
     ax.set_title("Connectivity vs host relatedness", fontsize=7)
 
-    fig.suptitle("Figure 6 · Posterior cross-host connectivity", fontsize=9, y=0.98)
-    fig.text(0.5, 0.005,
+    fig.suptitle("Figure 6 · Posterior cross-host connectivity", fontsize=9, y=0.975)
+    _takeaway(fig, (
+        "Expected co-detection is what the fitted model implies two species would "
+        "share if they were sequenced identically. It rises above its own null, "
+        "but a null that removes the host × family term is not a null of no "
+        "transmission, and nothing here measures transmission."))
+    fig.text(0.5, 0.012,
              "Expected co-detection under a common sampling design; "
              "not inferred host-to-host transmission.",
              ha="center", fontsize=5.5, style="italic", color="#555555")
@@ -900,7 +1094,21 @@ def figure7(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     if missing:
         if status and status.get("missing_tools"):
             missing.append("external tools: " + ", ".join(status["missing_tools"]))
-        _not_generated(fig, "Figure 7: Viral evolutionary structure", missing)
+        _not_generated(
+            fig, "Figure 7 · Viral evolutionary structure", missing,
+            would_show=(
+                "This figure would report which viral lineages show selection, and "
+                "whether lineages detected across more host species carry different "
+                "evolutionary signatures. It is absent for the same reason the rest "
+                "of this paper reports nulls: the deposits do not carry what the "
+                "question needs."),
+            requires=[
+                "viral sequences deposited alongside library-level habitat and host "
+                "assignment, not in a separate archive on separate conventions",
+                "at least 8 lineages clearing the eligibility gate, each detected in "
+                "2 or more resolved host species (the A3 audit's Path A rule)",
+                "MAFFT, IQ-TREE 2 and HyPhy available to the run",
+            ])
         return {"figure": "Figure7", "status": "not_generated", "missing": missing,
                 "files": _save(fig, out_dir, "Figure7", style), "source_tables": {}}
 
@@ -1001,6 +1209,7 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                 "files": _save(fig, out_dir, "Figure5", style), "source_tables": {}}
 
     palette = style.get("palette", {})
+    exposed, reference = store.contrast_levels()
     gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
 
@@ -1077,16 +1286,51 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 
     ax = fig.add_subplot(gs[1, 1])
     _panel_label(ax, "d")
-    ax.scatter(folds["brier"], folds["mean_lpd"], s=12,
-               color=palette.get("neutral", "#4A4A4A"))
-    for _, r in folds.iterrows():
-        ax.annotate(str(r["fold"]), (r["brier"], r["mean_lpd"]), fontsize=5,
-                    xytext=(2, 2), textcoords="offset points")
-    ax.set_xlabel("Brier score (lower is better)")
-    ax.set_ylabel("Mean log predictive density")
-    ax.set_title("Held-out site folds", fontsize=7)
-    _caption(ax, "Each point is one round with a group of sites withheld. Points clustered\ntogether mean performance does not depend on which sites were held out.")
-    sources["Figure5d_heldout"] = folds
+    # The question this panel answers is whether the one interval in this
+    # project that excluded zero was a fact about the data or about how long
+    # the chains ran. Where that sweep exists it belongs here; the held-out
+    # folds are a weaker check already covered by panels b and c.
+    draw_sens = store.draw_sensitivity()
+    if draw_sens is not None and len(draw_sens):
+        d = draw_sens.sort_values(["draws_per_chain", "seed"])
+        lengths = sorted(d["draws_per_chain"].unique())
+        x = {n: i for i, n in enumerate(lengths)}
+        jitter = np.linspace(-0.22, 0.22, max(d["seed"].nunique(), 1))
+        seed_at = {s: j for s, j in zip(sorted(d["seed"].unique()), jitter)}
+        excl = palette.get("settlement", "#B4503C")
+        incl = palette.get("neutral", "#4A4A4A")
+        for _, r in d.iterrows():
+            xi = x[r["draws_per_chain"]] + seed_at[r["seed"]]
+            colour = excl if r["excludes_zero"] else incl
+            ax.vlines(xi, r["hdi_95_low"], r["hdi_95_high"], color=colour,
+                      linewidth=0.9, alpha=0.95 if r["excludes_zero"] else 0.55)
+            ax.plot(xi, r["mean_difference"], "o", markersize=2.4, color=colour)
+        ax.axhline(0.0, color="#999999", linewidth=0.8, linestyle="--")
+        ax.set_xticks(range(len(lengths)))
+        ax.set_xticklabels([str(n) for n in lengths])
+        ax.set_xlabel("Post-warmup draws per chain")
+        ax.set_ylabel(f"{exposed.capitalize()} \u2212 {reference}")
+        n_excl = int(d["excludes_zero"].sum())
+        ax.set_title("Does the result survive a longer chain?", fontsize=7)
+        _caption(ax, "One interval per fit; colour marks the fits that exclude zero. The\n"
+                     "spread at a given chain length is across sampler seeds alone, so\n"
+                     "it is sampling noise and nothing else.",
+                 lead=f"{n_excl} of {len(d)} fits exclude zero",
+                 lead_color=excl if n_excl else incl)
+        sources["Figure5d_draw_sensitivity"] = d
+    else:
+        ax.scatter(folds["brier"], folds["mean_lpd"], s=12,
+                   color=palette.get("neutral", "#4A4A4A"))
+        for _, r in folds.iterrows():
+            ax.annotate(str(r["fold"]), (r["brier"], r["mean_lpd"]), fontsize=5,
+                        xytext=(2, 2), textcoords="offset points")
+        ax.set_xlabel("Brier score (lower is better)")
+        ax.set_ylabel("Mean log predictive density")
+        ax.set_title("Held-out site folds", fontsize=7)
+        _caption(ax, "Each point is one round with a group of sites withheld. The spread\n"
+                     "across points is how much held-out performance depends on which\n"
+                     "sites were withheld.")
+        sources["Figure5d_heldout"] = folds
 
     fig.suptitle("Figure 5 \u00b7 Is the model itself trustworthy?", fontsize=9, y=0.975)
     _takeaway(fig, (
