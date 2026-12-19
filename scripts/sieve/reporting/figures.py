@@ -1299,22 +1299,47 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         seed_at = {s: j for s, j in zip(sorted(d["seed"].unique()), jitter)}
         excl = palette.get("settlement", "#B4503C")
         incl = palette.get("neutral", "#4A4A4A")
+
+        # The posterior mean barely moves across the whole grid while the
+        # interval bound does, so the mean gets a reference line: that contrast
+        # is the panel's point.
+        centre = float(d["mean_difference"].mean())
+        span = float((d["mean_difference"] - centre).abs().max())
+        accent = palette.get("accent", "#3B6EA5")
+        ax.axhline(centre, color=accent, linewidth=0.7, alpha=0.35)
+        ax.axhline(0.0, color="#999999", linewidth=0.9, linestyle="--")
+
         for _, r in d.iterrows():
             xi = x[r["draws_per_chain"]] + seed_at[r["seed"]]
             colour = excl if r["excludes_zero"] else incl
             ax.vlines(xi, r["hdi_95_low"], r["hdi_95_high"], color=colour,
-                      linewidth=0.9, alpha=0.95 if r["excludes_zero"] else 0.55)
-            ax.plot(xi, r["mean_difference"], "o", markersize=2.4, color=colour)
-        ax.axhline(0.0, color="#999999", linewidth=0.8, linestyle="--")
+                      linewidth=0.9, alpha=0.95 if r["excludes_zero"] else 0.5)
+            # A hollow marker is a fit that failed the convergence gates, so a
+            # reader can see that the shortest chains are not admissible at all.
+            ax.plot(xi, r["mean_difference"], "o", markersize=2.6, color=colour,
+                    markerfacecolor=colour if r["converged"] else "white",
+                    markeredgewidth=0.6)
+
         ax.set_xticks(range(len(lengths)))
         ax.set_xticklabels([str(n) for n in lengths])
+        ax.set_xlim(-0.5, len(lengths) - 0.5)
         ax.set_xlabel("Post-warmup draws per chain")
         ax.set_ylabel(f"{exposed.capitalize()} \u2212 {reference}")
+        # Both reference lines were labelled inside the plot and both labels
+        # landed on intervals; the mean now lives in the caption, and "no
+        # effect" sits under the zero line at the right margin, which is clear.
+        ax.annotate("no effect", xy=(len(lengths) - 0.52, 0.0), fontsize=4.8,
+                    color="#8A8A8A", ha="right", va="top")
+
         n_excl = int(d["excludes_zero"].sum())
+        n_conv = int(d["converged"].sum())
         ax.set_title("Does the result survive a longer chain?", fontsize=7)
-        _caption(ax, "One interval per fit; colour marks the fits that exclude zero. The\n"
-                     "spread at a given chain length is across sampler seeds alone, so\n"
-                     "it is sampling noise and nothing else.",
+        _caption(ax,
+                 f"One interval per fit, {d['seed'].nunique()} sampler seeds at each "
+                 f"chain length; {n_conv} of {len(d)} clear the\nconvergence gates "
+                 f"(hollow markers do not). Every posterior mean is within\n"
+                 f"{span:.3f} of {centre:+.3f}, so what a longer chain buys is a\n"
+                 "resolved tail, not a different estimate.",
                  lead=f"{n_excl} of {len(d)} fits exclude zero",
                  lead_color=excl if n_excl else incl)
         sources["Figure5d_draw_sensitivity"] = d

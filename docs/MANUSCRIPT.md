@@ -39,7 +39,8 @@ greenspace libraries against a floor of 15). Fitted anyway, neither contrast
 is distinguishable from zero: He, agricultural minus wild, 0.0045 (95% HDI
 −0.0082 to 0.0157); Xiang, settlement minus greenspace, 0.0590 (−0.0120 to
 0.1268). An apparent exclusion of zero in the Xiang contrast proved to be an
-artefact of an unconverged sampler. Simulation at He's exact shape shows
+artefact of an unconverged sampler: refitting that contrast over four chain
+lengths and six sampler seeds, 24 fits, reproduces it in none of them. Simulation at He's exact shape shows
 these nulls were close to inevitable: at He's own estimated effect size, that
 design excludes zero in 25% of replicates, so the larger of the two deposits
 could not have detected the effect it itself estimates. A design sweep finds no
@@ -335,6 +336,17 @@ Results are not released unless $\hat{R} \le 1.01$ for every parameter, bulk
 and tail ESS $\ge 400$, divergent transitions $\le 0.5\%$ of draws, and
 maximum-tree-depth hits $\le 5\%$, with $\hat{R}$ and ESS on the split-chain
 rank-normalized definitions of Vehtari et al. [2].
+
+A gate that a run passes is not by itself evidence that the reported interval
+is stable, so where a contrast's interval sat near zero we refitted it across
+a grid of chain lengths and sampler seeds rather than trusting one run.
+`scripts/draw_sensitivity.py` takes a deposit's primary model, refits it at
+each requested number of post-warmup draws under each requested seed, and
+writes one row per fit — the standardized difference, its interval, whether
+that interval excludes zero, and every convergence diagnostic — to
+`draw_sensitivity.parquet` beside the deposit's other Bayesian artifacts.
+Nothing in the figure or the text is written from a single fit where this
+table exists; the sweep is what Figure 5d plots.
 
 ### The estimand, and how it is computed
 
@@ -775,12 +787,26 @@ of existing deposits could have produced. Figure S2 plots the grid.
 
 ### The one apparent positive was a sampler artefact
 
-At 500 post-warmup draws the Xiang contrast excluded zero: 0.0600 (0.0008,
-0.1249). At 300 draws and at the converged 1,000-draw setting it does not.
-The exclusion was a property of an unconverged sampler, not of the data. We
-report this because it is the single result in this project that would have
-been publishable had we stopped checking, and because the pipeline retains
-only the latest fit per model, so it cannot be shown as a figure.
+One ad hoc fit of the Xiang contrast at 500 post-warmup draws excluded zero:
+0.0600 (0.0008, 0.1249). It is the single result in this project that would
+have been publishable had we stopped checking, so we refitted the same
+contrast systematically over a grid of chain lengths and sampler seeds
+(`scripts/draw_sensitivity.py`): 250, 500, 1,000 and 2,000 post-warmup draws
+per chain, four chains, six seeds each, 24 fits in all.
+
+**None of the 24 fits excludes zero**, the six at 500 draws included
+(Figure 5d). The posterior mean lies between 0.0580 and 0.0621 in every one
+of them, a spread of 0.004 across a sixteenfold range of chain length, while
+the lower bound of the 95% interval ranges from −0.0154 to −0.0012 and is
+negative throughout; at 500 draws it averages −0.0087 against the +0.0008 of
+the fit we first obtained.
+The convergence gates separate the grid cleanly: no fit at 250 draws passes,
+three of six pass at 500, and all six pass at 1,000 and at 2,000.
+
+The exclusion was therefore a property of one unconverged sampler run and not
+of the data, and it was not even a reliable property of that chain length.
+What a longer chain buys here is a resolved tail, not a different estimate:
+the quantity being estimated never moved.
 
 A second near-positive survives and should be read the same way. Among the
 prior variants, Xiang's **wide** prior (habitat coefficient σ = 2.5) yields
@@ -1049,9 +1075,13 @@ fails on R̂ 1.0122 against the 1.01 threshold despite clearing ESS, and is
 drawn in the failure colour. Xiang M0 and M3 pass. (b) Held-out calibration
 across five site-held-out folds for He, in ten bins: predicted
 0.0022–0.0888 against observed 0.0030–0.0921. (c) Posterior predictive check — the weakest claim in
-the set, since it reproduces data the model was fitted to. (d) Per-fold
-held-out performance. He Brier 0.0151–0.0195, mean lpd −0.0722 to −0.0920, AUC 0.726–0.825.
-Xiang mean lpd −0.2655, Brier 0.0744, AUC 0.786.
+the set, since it reproduces data the model was fitted to. (d) The Xiang
+contrast refitted at 250, 500, 1,000 and 2,000 post-warmup draws per chain,
+four chains, six sampler seeds at each length, 24 fits. Every interval
+crosses zero; hollow markers are the nine fits that fail the convergence
+gates. Held-out performance per fold, which this panel replaces, is in the
+source tables: He Brier 0.0151–0.0195, mean lpd −0.0722 to −0.0920, AUC
+0.726–0.825; Xiang mean lpd −0.2655, Brier 0.0744, AUC 0.786.
 
 **Supplementary Figure 1 — Cross-host connectivity.** Generated for both
 deposits, but with two to three host species per deposit after the contrast
