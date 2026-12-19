@@ -578,11 +578,17 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     # Marking them turns the caption's rule into something visible at a glance.
     shared = [bool(overlap.loc[sp, exposed] > 0 and overlap.loc[sp, reference] > 0)
               for sp in display.index]
-    ax.set_yticklabels(
-        [f"\u25cf {sp}" if ok else f"   {sp}" for sp, ok in zip(display.index, shared)],
-        fontsize=5.5, style="italic")
+    ax.set_yticklabels([f"  {sp}" for sp in display.index],
+                       fontsize=5.5, style="italic")
     for label, ok in zip(ax.get_yticklabels(), shared):
         label.set_color(palette.get("accent", "#3B6EA5") if ok else "#8A8A8A")
+    # The marker was a U+25CF in the label text. Helvetica.ttc is a font
+    # collection whose italic face has no such glyph, so it printed as the
+    # missing-glyph box. A plotted point needs no font at all.
+    ax.plot([-0.62] * sum(shared),
+            [i for i, ok in enumerate(shared) if ok],
+            "o", markersize=2.2, color=palette.get("accent", "#3B6EA5"),
+            clip_on=False, zorder=5)
     n_shared = sum(shared)
     for i in range(display.shape[0]):
         for j in range(display.shape[1]):
@@ -590,10 +596,11 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             ax.text(j, i, str(v), ha="center", va="center", fontsize=5,
                     color="white" if v > display.to_numpy().max() * 0.55 else "black")
     ax.set_title("Libraries per host species and habitat", fontsize=7)
-    _caption(ax, "The panel that decides whether this is a fair comparison. A species\n"
-                 "with libraries in both habitat columns (marked) can be compared\n"
-                 "across habitats; one found in a single column contributes only a\n"
-                 "between-species difference.",
+    # Four lines plus a lead ran past the gap the grid reserves and into the
+    # title of the panel below. Three lines fit.
+    _caption(ax, "The panel that decides whether this is a fair comparison. A dotted\n"
+                 "species has libraries in both habitats and can be compared across\n"
+                 "them; one in a single column gives only a between-species difference.",
              lead=f"{n_shared} of {len(shared)} species at both poles",
              lead_color=palette.get("accent", "#3B6EA5"))
     sources["Figure2b_overlap"] = overlap.reset_index()

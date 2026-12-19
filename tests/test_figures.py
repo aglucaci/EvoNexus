@@ -228,37 +228,54 @@ def test_reporting_marks_synthetic_runs(tmp_path, tables, analysis_frame):
 def test_every_glyph_the_figures_use_exists_in_the_figure_font():
     """No figure may print a character the configured font lacks.
 
-    Matplotlib draws a missing glyph as a hollow box, which looks like a
-    corrupt file rather than a typo. Helvetica, the first choice in
-    ``config/figures.yaml``, has no U+2192 arrow, and one shipped in a panel
-    caption for long enough to reach a rendered figure. This checks the whole
-    module rather than that one character.
+    Matplotlib draws a missing glyph as a box spelling out the codepoint,
+    which looks like a corrupt file rather than a typo. Two shipped: a U+2192
+    arrow in a caption lead, and a U+25CF marker in an italic tick label.
+
+    Reading the font's charmap is not enough to catch the second. The font
+    resolves to Helvetica.ttc, a collection, and FT2Font opens its first face
+    whatever style is asked for -- so the charmap always answers for the
+    regular face while the text was drawn in the italic one. This renders
+    instead, in every style the module uses, and trusts matplotlib's own
+    missing-glyph warning.
     """
     import re
+    import warnings
 
-    import matplotlib.font_manager as fm
-    from matplotlib.ft2font import FT2Font
-
-
-    family = load_config("figures")["style"]["font_family"]
-    charmap = FT2Font(fm.findfont(fm.FontProperties(family=family))).get_charmap()
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
 
     source = Path(figures.__file__).read_text()
-    # Only characters inside string literals can reach a figure; comments and
-    # identifiers cannot. Literal \uXXXX escapes count too.
     literals = re.findall(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'', source)
-    used: dict[str, int] = {}
+    used: set[str] = set()
     for lit in literals:
         try:
             text = ast.literal_eval(lit)
         except (ValueError, SyntaxError):
-            text = lit
-        for ch in text:
-            if ord(ch) > 0x7F:
-                used.setdefault(ch, source.index(lit))
+            continue
+        used.update(ch for ch in text if ord(ch) > 0x7F)
+    assert used, "no non-ASCII characters found; the scan is broken"
 
-    missing = sorted(ch for ch in used if ord(ch) not in charmap)
-    assert not missing, (
-        "characters absent from "
-        f"{family[0]}: {[(c, hex(ord(c))) for c in missing]}"
-    )
+    # The family must be set through rcParams, exactly as the module sets it.
+    # Passing family=[...] to the artist turns on per-character fallback down
+    # the list, so DejaVu Sans rescues every glyph and the check passes while
+    # the real figures still print boxes.
+    family = load_config("figures")["style"]["font_family"]
+    probe = "".join(sorted(used))
+    missing: list[str] = []
+    with matplotlib.rc_context({"font.family": "sans-serif",
+                                "font.sans-serif": family}):
+        for style in ("normal", "italic"):
+            for weight in ("normal", "bold"):
+                fig = plt.figure()
+                fig.text(0.1, 0.5, probe, style=style, weight=weight)
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    fig.canvas.draw()
+                for w in caught:
+                    if "missing from font" in str(w.message):
+                        missing.append(f"{style}/{weight}: {w.message}")
+                plt.close(fig)
+
+    assert not missing, "characters the figure font cannot draw:\n" + "\n".join(missing)
