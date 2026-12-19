@@ -596,6 +596,24 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     waterfall = store.waterfall()
     frame = store.analysis_frame()
 
+    # Every panel here was the primary deposit's alone, so Figure 2 reported
+    # the sampling structure of one deposit while the study rests on three.
+    # Assemble each deposit that has library-level structure once.
+    def _structure(s: ArtifactStore, i: int) -> dict[str, Any] | None:
+        s_sites, s_libs = s.canonical("sites"), s.canonical("libraries")
+        s_hosts = s.canonical("hosts")
+        if any(v is None or not len(v) for v in (s_sites, s_libs, s_hosts)):
+            return None
+        s_exposed, s_reference = s.contrast_levels()
+        m = s_libs.merge(s_hosts[["host_id", "host_species_resolved"]],
+                         on="host_id", how="left")
+        m = m.merge(s_sites[["site_id", "habitat"]], on="site_id", how="left")
+        return {"store": s, "label": _dataset_label(s),
+                "colour": _deposit_colour(palette, i),
+                "sites": s_sites, "libraries": s_libs, "merged": m,
+                "exposed": s_exposed, "reference": s_reference,
+                "waterfall": s.waterfall()}
+
     missing = [n for n, v in (("sites", sites), ("libraries", libs), ("hosts", hosts),
                               ("exclusion waterfall", waterfall)) if v is None or not len(v)]
     fig = _new_figure(style)
@@ -607,31 +625,55 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     palette = style.get("palette", {})
     gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
+    # Each deposit carries its own poles now; the figure no longer has one
+    # pair of level names to speak for all of them.
 
-    # (a) geography
+    all_stores = _all_stores(store, compare)
+    deposits = [d for d in (_structure(s, i) for i, s in enumerate(all_stores))
+                if d is not None]
+    absent = [_dataset_label(s) for s, d in
+              zip(all_stores, (_structure(s, i) for i, s in enumerate(all_stores)))
+              if d is None]
+
+    def _absent_note() -> str:
+        if not absent:
+            return ""
+        return ("\n" + ", ".join(absent) + (" is" if len(absent) == 1 else " are")
+                + " absent here: published as strata, with no libraries.")
+
+    # (a) geography, every deposit that published coordinates
     ax = fig.add_subplot(gs[0, 0])
     _panel_label(ax, "a")
-    per_site = libs.groupby("site_id").size().rename("n_libraries").reset_index()
-    geo = sites.merge(per_site, on="site_id", how="left").fillna({"n_libraries": 0})
-    exposed, reference = store.contrast_levels()
-    placed = geo.dropna(subset=["longitude", "latitude"])
-    placed = placed[np.isfinite(placed["longitude"]) & np.isfinite(placed["latitude"])]
-    if len(placed):
-        for habitat, colour in ((exposed, palette.get("settlement", "#B4503C")),
-                                (reference, palette.get("wild", "#2F6B5E")),
-                                ("unknown", palette.get("light", "#C9C9C9"))):
-            sub = placed[placed["habitat"] == habitat]
-            if not len(sub):
-                continue
-            ax.scatter(sub["longitude"], sub["latitude"], s=6 + 2.2 * sub["n_libraries"],
-                       c=colour, alpha=0.8, edgecolors="white", linewidths=0.4,
-                       label=habitat)
+    geo_parts, unplaced = [], []
+    for d in deposits:
+        per_site = d["libraries"].groupby("site_id").size() \
+                                 .rename("n_libraries").reset_index()
+        g = d["sites"].merge(per_site, on="site_id", how="left") \
+                      .fillna({"n_libraries": 0})
+        g["dataset"] = d["label"]
+        ok = g.dropna(subset=["longitude", "latitude"])
+        ok = ok[np.isfinite(ok["longitude"]) & np.isfinite(ok["latitude"])]
+        if len(ok):
+            geo_parts.append((d, ok))
+        else:
+            unplaced.append((d["label"], len(g)))
+        sources[f"Figure2a_sites_{d['label'].split(' ')[0]}"] = g
+    geo = pd.concat([g for _, g in geo_parts]) if geo_parts else pd.DataFrame()
+    if geo_parts:
+        # The panel drew only the primary deposit, so with He primary it was
+        # an empty box even though Xiang publishes 68 geocoded sites.
+        for d, ok in geo_parts:
+            ax.scatter(ok["longitude"], ok["latitude"],
+                       s=6 + 2.2 * ok["n_libraries"], c=d["colour"], alpha=0.8,
+                       edgecolors="white", linewidths=0.4, label=d["label"])
         ax.set_xlabel("Longitude")
         ax.set_ylabel("Latitude")
         ax.set_title("Sampling sites (point area = libraries)", fontsize=7)
-        ax.legend(frameon=False, fontsize=6, loc="best")
-        _caption(ax, "Where the libraries came from. If one habitat sits entirely in one\n"
-                     "place, habitat and place cannot be told apart.")
+        ax.legend(frameon=False, fontsize=5, loc="best")
+        note = "Where the libraries came from. If one habitat sits entirely in\none place, habitat and place cannot be told apart."
+        for label, n in unplaced:
+            note += f"\n{label}: {n} sites, none with usable coordinates."
+        _caption(ax, note + _absent_note())
     else:
         # Blank axes with invented limits read as a plotting failure. Say what
         # is absent, and what follows from its absence.
@@ -653,99 +695,166 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                      "sites are named but not located.")
     sources["Figure2d_sites"] = geo
 
-    # (b) host x habitat overlap
+    # (b) host overlap, as the quantity gate G5 actually tests
     ax = fig.add_subplot(gs[0, 1])
     _panel_label(ax, "b")
-    merged = libs.merge(hosts[["host_id", "host_species_resolved"]], on="host_id", how="left")
-    merged = merged.merge(sites[["site_id", "habitat"]], on="site_id", how="left")
-    overlap = pd.crosstab(
-        merged["host_species_resolved"].fillna("unknown"), merged["habitat"].fillna("unknown")
-    )
-    for col in (exposed, reference):
-        if col not in overlap.columns:
-            overlap[col] = 0
-    overlap = overlap.sort_values([exposed, reference], ascending=False).head(14)
-    display = overlap[[c for c in (exposed, reference, "unknown") if c in overlap.columns]]
-    ax.imshow(display.to_numpy(), aspect="auto", cmap="Greys")
-    ax.set_xticks(range(display.shape[1]))
-    ax.set_xticklabels(display.columns, rotation=30, ha="right")
-    ax.set_yticks(range(display.shape[0]))
-    # Species present at both poles are the ones the contrast can actually use.
-    # Marking them turns the caption's rule into something visible at a glance.
-    shared = [bool(overlap.loc[sp, exposed] > 0 and overlap.loc[sp, reference] > 0)
-              for sp in display.index]
-    ax.set_yticklabels([f"  {sp}" for sp in display.index],
-                       fontsize=5.5, style="italic")
-    for label, ok in zip(ax.get_yticklabels(), shared):
-        label.set_color(palette.get("accent", "#3B6EA5") if ok else "#8A8A8A")
-    # The marker was a U+25CF in the label text. Helvetica.ttc is a font
-    # collection whose italic face has no such glyph, so it printed as the
-    # missing-glyph box. A plotted point needs no font at all.
-    ax.plot([-0.62] * sum(shared),
-            [i for i, ok in enumerate(shared) if ok],
-            "o", markersize=2.2, color=palette.get("accent", "#3B6EA5"),
-            clip_on=False, zorder=5)
-    n_shared = sum(shared)
-    for i in range(display.shape[0]):
-        for j in range(display.shape[1]):
-            v = int(display.iat[i, j])
-            ax.text(j, i, str(v), ha="center", va="center", fontsize=5,
-                    color="white" if v > display.to_numpy().max() * 0.55 else "black")
-    ax.set_title("Libraries per host species and habitat", fontsize=7)
-    # Four lines plus a lead ran past the gap the grid reserves and into the
-    # title of the panel below. Three lines fit.
-    _caption(ax, "The panel that decides whether this is a fair comparison. A dotted\n"
-                 "species has libraries in both habitats and can be compared across\n"
-                 "them; one in a single column gives only a between-species difference.",
-             lead=f"{n_shared} of {len(shared)} species at both poles",
-             lead_color=palette.get("accent", "#3B6EA5"))
-    sources["Figure2b_overlap"] = overlap.reset_index()
+    # This was one deposit's species-by-habitat matrix. A matrix cannot hold
+    # three deposits at once -- the species sets differ -- so the panel now
+    # shows what G5 measures: the share of each deposit's libraries that sit
+    # in species present at BOTH poles. The per-species matrices are written
+    # to the source tables, one per deposit, so no detail is lost.
+    # Read G5's own stored metrics rather than recomputing the quantity. A
+    # first version recomputed it here and got 48% for He, where the gate
+    # records 29% and fails: the gate requires at least two libraries per
+    # species per habitat and drops unknown and mixed species from the
+    # denominator. A panel that illustrates a gate must not disagree with it.
+    floor_pct, ov_rows = 30.0, []
+    for d in deposits:
+        s = d["store"]
+        # The per-species counts the caption points at.
+        tab = pd.crosstab(d["merged"]["host_species_resolved"].fillna("unknown"),
+                          d["merged"]["habitat"].fillna("unknown"))
+        sources["Figure2b_species_" + d["label"].split(" ")[0]] = tab.reset_index()
+        g5 = next((g for g in ((s.qc() or {}).get("gates") or [])
+                   if str(g.get("gate_id")) == "G5"), None)
+        if not g5:
+            continue
+        m = g5.get("metrics") or {}
+        frac = m.get("overlap_library_fraction")
+        if frac is None:
+            continue
+        for margin in (g5.get("margins") or []):
+            if margin.get("metric") == "overlap_library_fraction":
+                floor_pct = float(margin["bound"]) * 100.0
+        ov_rows.append({"dataset": d["label"], "colour": d["colour"],
+                        "status": str(g5.get("status")),
+                        "pct_in_both": 100.0 * float(frac),
+                        "species_both_poles": int(m.get("n_overlapping_species", 0)),
+                        "libraries_in_both":
+                            int(m.get("n_libraries_in_overlapping_species", 0))})
+    if ov_rows:
+        ov = pd.DataFrame(ov_rows)
+        y = np.arange(len(ov))
+        ax.barh(y, ov["pct_in_both"], color=ov["colour"], height=0.5)
+        ax.axvline(floor_pct, color="#999999", linewidth=0.9, linestyle="--")
+        ax.annotate(f"G5 floor {floor_pct:.0f}%", xy=(floor_pct, -0.55),
+                    fontsize=5, color="#50646C", ha="center", va="bottom",
+                    annotation_clip=False)
+        ax.set_yticks(y)
+        ax.set_yticklabels(ov["dataset"], fontsize=5.5)
+        for label, colour in zip(ax.get_yticklabels(), ov["colour"]):
+            label.set_color(colour)
+        for i, r in ov.iterrows():
+            ax.annotate(f"{r['pct_in_both']:.0f}%  "
+                        f"({r['libraries_in_both']} libs in "
+                        f"{r['species_both_poles']} species)  {r['status']}",
+                        xy=(r["pct_in_both"], i), fontsize=5, va="center",
+                        ha="left", xytext=(3, 0), textcoords="offset points",
+                        annotation_clip=False)
+        ax.set_xlim(0, 100)
+        ax.invert_yaxis()
+        ax.set_xlabel("Libraries in species present at both poles (%)")
+        sources["Figure2b_overlap_summary"] = ov.drop(columns=["colour"])
+        passing = int((ov["status"] == "pass").sum())
+        lead = f"{passing} of {len(ov)} clear the G5 floor"
+    else:
+        ax.axis("off")
+        lead = None
+    ax.set_title("Is this a within-species comparison?", fontsize=7)
+    _caption(ax, "The quantity that decides whether the contrast is fair. A library in\n"
+                 "a species found at only one pole can only give a between-species\n"
+                 "difference. Per-species counts are in the source tables."
+                 + _absent_note(),
+             lead=lead, lead_color=palette.get("accent", "#3B6EA5"))
 
-    # (c) sequencing effort
+    # (c) sequencing effort, every deposit, both of its poles
     ax = fig.add_subplot(gs[1, 0])
     _panel_label(ax, "c")
-    depth = merged.copy()
-    depth["log10_effective_depth"] = np.log10(
-        pd.to_numeric(depth["effective_depth"], errors="coerce").clip(lower=1)
-    )
-    groups, labels, colours = [], [], []
-    for habitat, colour in ((exposed, palette.get("settlement", "#B4503C")),
-                            (reference, palette.get("wild", "#2F6B5E"))):
-        values = depth.loc[depth["habitat"] == habitat, "log10_effective_depth"].dropna()
-        if len(values):
+    # One deposit's two violins before. Depth is the confound this panel
+    # exists to rule out, and it has to be ruled out for each deposit
+    # separately: the arms differ in direction between them.
+    groups, labels, colours, depth_rows = [], [], [], []
+    rng = np.random.default_rng(0)
+    for d in deposits:
+        m = d["merged"].copy()
+        m["log10_effective_depth"] = np.log10(
+            pd.to_numeric(m["effective_depth"], errors="coerce").clip(lower=1))
+        m["dataset"] = d["label"]
+        depth_rows.append(m)
+        short = d["label"].split(" ")[0]
+        for habitat in (d["exposed"], d["reference"]):
+            values = m.loc[m["habitat"] == habitat,
+                           "log10_effective_depth"].dropna()
+            if not len(values):
+                continue
             groups.append(values.to_numpy())
-            labels.append(habitat)
-            colours.append(colour)
+            labels.append(f"{short}\n{_pretty_variant(habitat)}")
+            colours.append(d["colour"])
     if groups:
         parts = ax.violinplot(groups, showextrema=False, widths=0.75)
         for body, colour in zip(parts["bodies"], colours):
             body.set_facecolor(colour)
-            body.set_alpha(0.55)
+            body.set_alpha(0.5)
         for i, values in enumerate(groups, start=1):
-            ax.scatter(np.full(len(values), i) + np.random.default_rng(0).normal(0, 0.035, len(values)),
-                       values, s=2, color="black", alpha=0.35, zorder=3)
+            ax.scatter(np.full(len(values), i) + rng.normal(0, 0.035, len(values)),
+                       values, s=1.6, color="black", alpha=0.3, zorder=3)
+        # A median tick, so the comparison the caption makes is readable.
+        for i, values in enumerate(groups, start=1):
+            ax.plot([i - 0.22, i + 0.22], [np.median(values)] * 2,
+                    color="white", linewidth=1.4, zorder=4)
         ax.set_xticks(range(1, len(labels) + 1))
-        ax.set_xticklabels(labels)
-    ax.set_ylabel("log₁₀ effective depth (reads)")
+        ax.set_xticklabels(labels, fontsize=4.8)
+        # A rule between deposits, matching panels 4a and 5a.
+        for i in range(1, len(colours)):
+            if colours[i] != colours[i - 1]:
+                ax.axvline(i + 0.5, color="#DDDDDD", linewidth=0.6)
+    else:
+        ax.axis("off")
+    ax.set_ylabel("log\u2081\u2080 effective depth (reads)")
     ax.set_title("Sequencing effort by habitat", fontsize=7)
-    _caption(ax, "Deeper sequencing finds more viruses regardless of habitat. If the arm with\nmore detections is also the shallower one, depth is working against the\nresult rather than producing it.")
-    sources["Figure2c_depth"] = depth[["library_id", "habitat", "tissue_group",
-                                       "effective_depth", "log10_effective_depth"]]
+    _caption(ax, "Deeper sequencing finds more viruses whatever the habitat, so this\n"
+                 "has to be ruled out per deposit. Where the arm with more detections\n"
+                 "is the shallower one, depth works against the result, not for it."
+                 + _absent_note())
+    if depth_rows:
+        keep = ["dataset", "library_id", "habitat", "tissue_group",
+                "effective_depth", "log10_effective_depth"]
+        pooled_depth = pd.concat(depth_rows, ignore_index=True)
+        sources["Figure2c_depth"] = pooled_depth[
+            [c for c in keep if c in pooled_depth.columns]]
 
-    # (d) exclusion waterfall
+    # (d) exclusion waterfall, every deposit
     ax = fig.add_subplot(gs[1, 1])
     _panel_label(ax, "d")
-    wf = waterfall.copy()
-    ax.barh(range(len(wf)), wf["cells"], color=palette.get("neutral", "#4A4A4A"), alpha=0.85)
-    ax.set_yticks(range(len(wf)))
-    ax.set_yticklabels(wf["stage"], fontsize=6)
-    ax.invert_yaxis()
-    ax.set_xlabel("Library × lineage cells")
-    for i, (cells, libs_n) in enumerate(zip(wf["cells"], wf["libraries"])):
-        ax.text(cells, i, f" {int(cells):,} ({int(libs_n)} lib.)", va="center", fontsize=5.5)
+    wf_deposits = [d for d in deposits
+                   if d["waterfall"] is not None and len(d["waterfall"])]
+    if wf_deposits:
+        height = 0.8 / len(wf_deposits)
+        stage_names: list[str] = []
+        for i, d in enumerate(wf_deposits):
+            wf = d["waterfall"]
+            stage_names = [str(x) for x in wf["stage"]]
+            y = np.arange(len(wf)) + i * height
+            ax.barh(y, wf["cells"], height=height, color=d["colour"],
+                    alpha=0.9, label=d["label"])
+            for yy, cells, libs_n in zip(y, wf["cells"], wf["libraries"]):
+                ax.text(cells, yy, f" {int(cells):,} ({int(libs_n)})",
+                        va="center", fontsize=4.4, color=d["colour"])
+            sources["Figure2d_waterfall_" + d["label"].split(" ")[0]] = wf
+        ax.set_yticks(np.arange(len(stage_names))
+                      + height * (len(wf_deposits) - 1) / 2)
+        ax.set_yticklabels([STAGE_SHORT.get(s, s) for s in stage_names], fontsize=5.2)
+        ax.invert_yaxis()
+        ax.set_xscale("log")
+        ax.xaxis.set_minor_formatter(plt.NullFormatter())
+        ax.legend(frameon=False, fontsize=5, loc="lower right")
+    else:
+        ax.axis("off")
+    ax.set_xlabel("Library \u00d7 lineage cells (log scale)")
     ax.set_title("From source records to modelled cells", fontsize=7)
-    _caption(ax, "Every row the deposit published, and what remains after each requirement.\nDropped rows are treated as unknown, never as absences.")
-    sources["Figure2a_exposure"] = wf
+    _caption(ax, "Every row each deposit published, and what remains after each\n"
+                 "requirement; the bracketed number is libraries. Dropped rows are\n"
+                 "treated as unknown, never as absences." + _absent_note())
 
     n_cells = len(frame) if frame is not None else None
     fig.suptitle("Figure 2 \u00b7 Is the comparison admissible?", fontsize=9, y=0.975)
@@ -774,8 +883,8 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     contrast = store.contrast()
     draws = store.contrast_draws()
-    by_family = store.contrast_by_family()
     raw = store.raw_rates()
+    # Each deposit's own families are read per store in panel c.
 
     missing = [n for n, v in (("habitat contrast", contrast), ("contrast draws", draws),
                               ("raw detection rates", raw)) if v is None or not len(v)]
@@ -786,111 +895,195 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                 "files": _save(fig, out_dir, "Figure3", style), "source_tables": {}}
 
     palette = style.get("palette", {})
-    exposed, reference = store.contrast_levels()
+    # Panels read each deposit's own poles; there is no single pair now.
     gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
     ladder_lead: str | None = None
+    all_stores = _all_stores(store, compare)
 
-    # (a) raw rates
+    # (a) raw rates, each deposit against its own poles
     ax = fig.add_subplot(gs[0, 0])
     _panel_label(ax, "a")
-    for i, (habitat, colour) in enumerate(
-        ((exposed, palette.get("settlement", "#B4503C")),
-         (reference, palette.get("wild", "#2F6B5E")))
-    ):
-        values = raw.loc[raw["habitat"] == habitat, "detection_rate"].dropna()
-        if not len(values):
+    rng = np.random.default_rng(1)
+    pos, ticks, raw_parts, colour_at = 0, [], [], []
+    for i, s in enumerate(all_stores):
+        s_raw = s.raw_rates()
+        if s_raw is None or not len(s_raw):
             continue
-        rng = np.random.default_rng(1)
-        ax.scatter(np.full(len(values), i) + rng.normal(0, 0.06, len(values)), values,
-                   s=4, color=colour, alpha=0.6)
-        ax.hlines(values.mean(), i - 0.25, i + 0.25, color="black", linewidth=1.2)
-    ax.set_xticks([0, 1])
-    ax.set_xticklabels([exposed, reference])
+        s_exposed, s_reference = s.contrast_levels()
+        colour = _deposit_colour(palette, i)
+        short = _dataset_label(s).split(" ")[0]
+        part = s_raw.copy()
+        part["dataset"] = _dataset_label(s)
+        raw_parts.append(part)
+        for habitat in (s_exposed, s_reference):
+            values = s_raw.loc[s_raw["habitat"] == habitat,
+                               "detection_rate"].dropna()
+            if not len(values):
+                continue
+            ax.scatter(np.full(len(values), pos) + rng.normal(0, 0.06, len(values)),
+                       values, s=3.2, color=colour, alpha=0.55)
+            ax.hlines(values.mean(), pos - 0.25, pos + 0.25, color="black",
+                      linewidth=1.2)
+            ticks.append((pos, f"{short}\n{_pretty_variant(habitat)}"))
+            colour_at.append(colour)
+            pos += 1
+        pos += 0.4
+    if ticks:
+        ax.set_xticks([x for x, _ in ticks])
+        ax.set_xticklabels([lab for _, lab in ticks], fontsize=4.8)
+        for label, colour in zip(ax.get_xticklabels(), colour_at):
+            label.set_color(colour)
     ax.set_ylabel("Per-library detection rate")
     ax.set_title("Unadjusted detections", fontsize=7)
-    _caption(ax, "What the raw data look like before any adjustment. Differences here mix the\nhabitat effect with whatever else differed between the two groups.")
-    sources["Figure3a_raw"] = raw
+    _caption(ax, "What the raw data look like before any adjustment, deposit by deposit.\n"
+                 "Differences here mix the habitat effect with whatever else differed\n"
+                 "between the groups, which is what panel b removes.")
+    if raw_parts:
+        sources["Figure3a_raw"] = pd.concat(raw_parts, ignore_index=True)
 
     # (b) standardized predictions
     ax = fig.add_subplot(gs[0, 1])
     _panel_label(ax, "b")
-    for colour, column, label in (
-        (palette.get("settlement", "#B4503C"), "p_settlement", exposed),
-        (palette.get("wild", "#2F6B5E"), "p_wild", reference),
-    ):
-        if column in draws:
-            ax.hist(draws[column], bins=40, color=colour, alpha=0.6, label=label, density=True)
-    ax.set_xlabel("Standardized detection probability")
+    # The two pole densities for one deposit before. Every deposit has a
+    # posterior for the DIFFERENCE, including the one published as strata, so
+    # the estimand itself is what this panel can hold for all of them.
+    diff_parts = []
+    for i, s in enumerate(all_stores):
+        s_draws = s.contrast_draws()
+        if s_draws is None or "difference" not in getattr(s_draws, "columns", []):
+            continue
+        colour = _deposit_colour(palette, i)
+        values = pd.to_numeric(s_draws["difference"], errors="coerce").dropna()
+        if not len(values):
+            continue
+        ax.hist(values, bins=60, color=colour, alpha=0.55, density=True,
+                label=_dataset_label(s))
+        diff_parts.append(pd.DataFrame({"dataset": _dataset_label(s),
+                                        "difference": values}))
+    ax.axvline(0.0, color="#5A6B72", linewidth=0.9, linestyle="--")
+    ax.set_xlabel("Standardized difference (exposed \u2212 reference)")
     ax.set_ylabel("Posterior density")
-    ax.legend(frameon=False, fontsize=6)
-    ax.set_title("Standardized to a common sampling design", fontsize=7)
-    _caption(ax, "The same two groups asked again for one shared population at a new site and\na new batch. Overlap between the two curves is the uncertainty that panel c\nreports as an interval.")
-    sources["Figure3b_standardized"] = draws
+    ax.legend(frameon=False, fontsize=4.8)
+    ax.set_title("The estimand, standardized", fontsize=7)
+    _caption(ax, "Each deposit's posterior for its own standardized habitat difference,\n"
+                 "after g-computation to a common sampling population. Density left and\n"
+                 "right of the dashed line is the evidence for a negative or positive\n"
+                 "effect; mass on both sides is an interval that contains zero.")
+    if diff_parts:
+        sources["Figure3b_difference_draws"] = pd.concat(diff_parts, ignore_index=True)
 
-    # (c) contrast overall and by family
+    # (c) the contrast re-expressed per viral family, every deposit
     ax = fig.add_subplot(gs[1, 0])
     _panel_label(ax, "c")
+    # One deposit's families before. Grouped and ruled by deposit, as in 4a.
     rows: list[dict[str, Any]] = []
-    overall = contrast[contrast["quantity"].str.contains("standardized difference")]
-    if len(overall):
-        r = overall.iloc[0]
-        rows.append({"label": "Overall", "mean": r["mean"],
-                     "low": r["hdi_95_low"], "high": r["hdi_95_high"]})
-    if by_family is not None and len(by_family):
-        for _, r in by_family.sort_values("mean").iterrows():
-            rows.append({"label": r.get("virus_family", r["quantity"]), "mean": r["mean"],
-                         "low": r["hdi_95_low"], "high": r["hdi_95_high"]})
+    for i, s in enumerate(all_stores):
+        s_contrast, s_family = s.contrast(), s.contrast_by_family()
+        colour = _deposit_colour(palette, i)
+        short = _dataset_label(s).split(" ")[0]
+        s_overall = (s_contrast[s_contrast["quantity"].astype(str)
+                     .str.contains("standardized difference")]
+                     if s_contrast is not None and len(s_contrast) else None)
+        if s_overall is not None and len(s_overall):
+            r = s_overall.iloc[0]
+            rows.append({"dataset": _dataset_label(s), "colour": colour,
+                         "label": f"{short} \u00b7 overall", "kind": "overall",
+                         "mean": float(r["mean"]), "low": float(r["hdi_95_low"]),
+                         "high": float(r["hdi_95_high"])})
+        if s_family is not None and len(s_family):
+            for _, r in s_family.sort_values("mean").iterrows():
+                rows.append({"dataset": _dataset_label(s), "colour": colour,
+                             "label": f"{short} \u00b7 "
+                                      f"{r.get('virus_family', r['quantity'])}",
+                             "kind": "family", "mean": float(r["mean"]),
+                             "low": float(r["hdi_95_low"]),
+                             "high": float(r["hdi_95_high"])})
     forest = pd.DataFrame(rows)
-    y = np.arange(len(forest))
-    ax.errorbar(forest["mean"], y,
-                xerr=[forest["mean"] - forest["low"], forest["high"] - forest["mean"]],
-                fmt="o", markersize=3, linewidth=0.9, color=palette.get("neutral", "#4A4A4A"))
-    ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
-    ax.set_yticks(y)
-    ax.set_yticklabels(forest["label"], fontsize=6)
-    ax.invert_yaxis()
-    ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference} (probability difference)")
+    if len(forest):
+        y = np.arange(len(forest))
+        for i, r in forest.iterrows():
+            ax.errorbar([r["mean"]], [i],
+                        xerr=[[r["mean"] - r["low"]], [r["high"] - r["mean"]]],
+                        fmt="o" if r["kind"] == "overall" else "s",
+                        markersize=3.4 if r["kind"] == "overall" else 2.2,
+                        linewidth=0.8, color=r["colour"],
+                        alpha=1.0 if r["kind"] == "overall" else 0.75)
+        ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
+        ax.set_yticks(y)
+        ax.set_yticklabels(forest["label"], fontsize=4.2)
+        for label, colour, kind in zip(ax.get_yticklabels(), forest["colour"],
+                                       forest["kind"]):
+            label.set_color(colour)
+            if kind == "overall":
+                label.set_fontweight("bold")
+        for i in range(1, len(forest)):
+            if forest["dataset"].iloc[i] != forest["dataset"].iloc[i - 1]:
+                ax.axhline(i - 0.5, color="#DDDDDD", linewidth=0.6)
+        ax.invert_yaxis()
+        sources["Figure3c_contrast"] = forest.drop(columns=["colour"])
+    else:
+        ax.axis("off")
+    ax.set_xlabel("Exposed \u2212 reference (probability difference)")
     ax.set_title("Posterior contrast, 95% HDI", fontsize=7)
-    ax.text(0.0, -0.30,
-            "Family rows re-express one habitat coefficient at each family's "
-            "baseline:\nthey are not independent tests, and share a p_direction.",
-            transform=ax.transAxes, fontsize=5, color="#555555", va="top")
-    sources["Figure3c_contrast"] = forest
+    _caption(ax, "The overall contrast in bold, then the same habitat coefficient\n"
+                 "re-expressed at each viral family's baseline. Family rows are not\n"
+                 "independent tests and share a p_direction with their overall row;\n"
+                 "each deposit is against its own poles.")
 
     # (d) model ladder: does structure earn its place, and is it site or habitat?
     ax = fig.add_subplot(gs[1, 1])
     _panel_label(ax, "d")
-    comparison = store.model_comparison()
-    if comparison is not None and len(comparison):
-        order = comparison.sort_values("model")
-        y = np.arange(len(order))
-        ax.errorbar(order["elpd_loo"], y, xerr=order["se"], fmt="o", markersize=3,
-                    linewidth=0.9, color=palette.get("neutral", "#4A4A4A"))
-        ax.set_yticks(y)
-        ax.set_yticklabels(order["model"], fontsize=6)
-        ax.invert_yaxis()
-        # The step from M2 to M3 is the habitat term; M1 to M2 is site alone.
-        gains = {m: e for m, e in zip(order["model"], order["elpd_loo"])}
+    # One deposit's ladder before. Each deposit fits its own ladder, and the
+    # ELPD scales are not comparable across deposits -- different data, so a
+    # shared axis would invite a comparison that means nothing. Each deposit
+    # is therefore plotted against its OWN best rung, as a difference.
+    ladder_rows, leads = [], []
+    for i, s in enumerate(all_stores):
+        comparison = s.model_comparison()
+        if comparison is None or not len(comparison):
+            continue
+        order = comparison.sort_values("model").copy()
+        best = float(order["elpd_loo"].max())
+        order["delta_elpd"] = order["elpd_loo"] - best
+        order["dataset"] = _dataset_label(s)
+        order["colour"] = _deposit_colour(palette, i)
+        ladder_rows.append(order)
+        gains = dict(zip(order["model"], order["elpd_loo"]))
         if "M2" in gains and "M3" in gains:
-            # Printed as the caption's lead, not as free text at -0.26, where
-            # it landed on top of the caption's first line.
-            ladder_lead = (
-                # U+2192 is not in the figure font and printed as a missing
-                # glyph box; "to" says the same thing in every font.
-                f"site alone (M1 to M2): "
-                f"{gains.get('M2', 0) - gains.get('M1', 0):+.1f} ELPD   ·   "
-                f"habitat (M2 to M3): {gains['M3'] - gains['M2']:+.1f} ELPD")
-        sources["Figure3d_ladder"] = comparison
+            short = _dataset_label(s).split(" ")[0]
+            leads.append(f"{short}: site alone (M1 to M2) "
+                         f"{gains.get('M2', 0) - gains.get('M1', 0):+.1f}, "
+                         f"habitat (M2 to M3) {gains['M3'] - gains['M2']:+.1f} ELPD")
+    if ladder_rows:
+        ladder = pd.concat(ladder_rows, ignore_index=True)
+        y = np.arange(len(ladder))
+        for i, r in ladder.iterrows():
+            ax.errorbar([r["delta_elpd"]], [i], xerr=[[r["se"]], [r["se"]]],
+                        fmt="o", markersize=3, linewidth=0.9, color=r["colour"])
+        ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
+        ax.set_yticks(y)
+        ax.set_yticklabels([f"{d.split(' ')[0]} \u00b7 {m}"
+                            for d, m in zip(ladder["dataset"], ladder["model"])],
+                           fontsize=5)
+        for label, colour in zip(ax.get_yticklabels(), ladder["colour"]):
+            label.set_color(colour)
+        for i in range(1, len(ladder)):
+            if ladder["dataset"].iloc[i] != ladder["dataset"].iloc[i - 1]:
+                ax.axhline(i - 0.5, color="#DDDDDD", linewidth=0.6)
+        ax.invert_yaxis()
+        sources["Figure3d_ladder"] = ladder.drop(columns=["colour"])
+        ladder_lead = "   \u00b7   ".join(leads) if leads else None
     else:
         ax.axis("off")
-        ax.text(0.5, 0.5, "Model comparison not generated", ha="center", va="center",
-                fontsize=7, color="#B4503C")
-    ax.set_xlabel("ELPD (PSIS-LOO), higher is better")
+        ax.text(0.5, 0.5, "Model comparison not generated", ha="center",
+                va="center", fontsize=7, color="#B4503C")
+    ax.set_xlabel("ELPD minus that deposit's best rung (0 = best)")
     ax.set_title("Does the structure earn its place?", fontsize=7)
-    _caption(ax, "Each rung adds structure to the model. A rung that moves the\n"
-                 "score right predicts held-out data better. If site alone moved it\n"
-                 "as far as habitat, the signal would be geography, not habitat.",
+    # Four lines here ran into the figure footnote at the bottom edge.
+    _caption(ax, "Each rung adds structure, scored against that deposit's own best\n"
+                 "rung: ELPD scales differ, so compare rungs within a deposit and\n"
+                 "never a value across them.",
              lead=ladder_lead, lead_color="#50646C")
 
     _takeaway(fig, (
@@ -1095,8 +1288,7 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     conn = store.connectivity()
     meta = store.connectivity_metadata()
-    perm = store.connectivity_permutation()
-    frame = store.analysis_frame()
+    # Permutation nulls and analysis frames are read per deposit below.
 
     missing = [n for n, v in (("connectivity", conn), ("connectivity metadata", meta))
                if v is None or (hasattr(v, "__len__") and not len(v))]
@@ -1110,75 +1302,133 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     gs = _grid(fig)
     sources: dict[str, pd.DataFrame] = {}
 
-    # (a) host-virus bipartite structure
-    ax = fig.add_subplot(gs[0, 0])
-    _panel_label(ax, "a")
-    if frame is not None and len(frame):
-        counts = (
-            frame[frame["y"] > 0]
-            .groupby(["host_species", "virus_family"]).size()
-            .rename("n").reset_index()
-        )
-        pivot = counts.pivot(index="host_species", columns="virus_family", values="n").fillna(0)
-        im = ax.imshow(pivot.to_numpy(), aspect="auto", cmap="Greys")
-        ax.set_xticks(range(pivot.shape[1]))
-        ax.set_xticklabels(pivot.columns, rotation=40, ha="right", fontsize=5)
-        ax.set_yticks(range(pivot.shape[0]))
-        ax.set_yticklabels(pivot.index, fontsize=5, style="italic")
-        fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02).set_label("detections", fontsize=5)
-        sources["Figure6a_bipartite"] = pivot.reset_index()
-    ax.set_title("Observed host × viral family detections", fontsize=7)
-    _caption(ax, "Raw positive counts, before any adjustment. Dark cells are as much a\n"
-                 "record of which species were sampled hardest as of which viruses\n"
-                 "they carry; panel b is the version that holds sampling fixed.")
+    all_stores = _all_stores(store, compare)
 
-    # (b) connectivity matrix
-    ax = fig.add_subplot(gs[0, 1])
-    _panel_label(ax, "b")
-    habitat = "settlement" if "settlement" in (meta.get("matrices") or {}) else next(
-        iter(meta.get("matrices") or {"none": None})
-    )
-    matrices = (meta.get("matrices") or {}).get(habitat)
-    if matrices:
-        hosts = matrices["hosts"]
-        C = np.asarray(matrices["mean"], dtype=float)
+    # A connectivity matrix is one deposit's species against itself, so no
+    # single heatmap can hold three deposits. Panels a and b therefore take
+    # one deposit each, and panel c -- which is a scatter, and can -- carries
+    # every deposit at once. The observed bipartite counts that panel a used
+    # to show are written to the source tables for every deposit instead.
+    conn_deposits = []
+    for i, s in enumerate(all_stores):
+        s_meta = s.connectivity_metadata() or {}
+        s_conn = s.connectivity()
+        s_frame = s.analysis_frame()
+        if s_frame is not None and len(s_frame):
+            counts = (s_frame[s_frame["y"] > 0]
+                      .groupby(["host_species", "virus_family"]).size()
+                      .rename("n").reset_index())
+            if len(counts):
+                sources["Figure6_observed_" + _dataset_label(s).split(" ")[0]] = (
+                    counts.pivot(index="host_species", columns="virus_family",
+                                 values="n").fillna(0).reset_index())
+        mats = s_meta.get("matrices") or {}
+        if not mats or s_conn is None or not len(s_conn):
+            continue
+        habitat = "settlement" if "settlement" in mats else next(iter(mats))
+        conn_deposits.append({"store": s, "label": _dataset_label(s),
+                              "colour": _deposit_colour(palette, i),
+                              "habitat": habitat, "matrix": mats[habitat],
+                              "conn": s_conn, "meta": s_meta})
+
+    # (a, b) the posterior matrix, one deposit to a panel
+    for slot, cell in enumerate((gs[0, 0], gs[0, 1])):
+        ax = fig.add_subplot(cell)
+        _panel_label(ax, "ab"[slot])
+        if slot >= len(conn_deposits):
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for spine in ax.spines.values():
+                spine.set_color("#C9C9C9")
+                spine.set_linestyle((0, (3, 3)))
+            ax.text(0.5, 0.58, "No second deposit with connectivity",
+                    ha="center", va="center", transform=ax.transAxes,
+                    fontsize=7.5, fontweight="bold",
+                    color=palette.get("settlement", "#B4503C"))
+            ax.text(0.5, 0.42,
+                    "A matrix needs a library \u00d7 lineage model; a deposit\n"
+                    "published as habitat strata cannot have one.",
+                    ha="center", va="center", transform=ax.transAxes,
+                    fontsize=6, color="#50646C")
+            ax.set_title("Posterior C(i,j)", fontsize=7)
+            _caption(ax, "Only deposits with a fitted library-level model appear here.")
+            continue
+        d = conn_deposits[slot]
+        hosts = d["matrix"]["hosts"]
+        C = np.asarray(d["matrix"]["mean"], dtype=float)
         im = ax.imshow(C, cmap="magma")
         ax.set_xticks(range(len(hosts)))
         ax.set_xticklabels([_abbrev_species(h) for h in hosts], rotation=40,
                            ha="right", fontsize=4.8, style="italic")
         ax.set_yticks(range(len(hosts)))
-        ax.set_yticklabels(hosts, fontsize=5, style="italic")
+        ax.set_yticklabels([_abbrev_species(h) for h in hosts], fontsize=4.8,
+                           style="italic")
         fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02).set_label(
-            "expected shared lineages", fontsize=5
-        )
-        sources["Figure6b_matrix"] = pd.DataFrame(C, index=hosts, columns=hosts).reset_index()
-    ax.set_title(f"Posterior C(i,j) — {habitat}", fontsize=7)
-    _caption(ax, "Expected lineages two hypothetical libraries, one per species, would\n"
-                 "both be positive for if sequenced identically. Not a transmission\n"
-                 "rate: shared environment, diet or batch produce this too.")
+            "expected shared lineages", fontsize=5)
+        ax.set_title(f"{d['label']} \u2014 {d['habitat']}", fontsize=6.5,
+                     color=d["colour"])
+        sources["Figure6_matrix_" + d["label"].split(" ")[0]] = pd.DataFrame(
+            C, index=hosts, columns=hosts).reset_index()
+        if slot == 0:
+            _caption(ax, "Expected lineages two hypothetical libraries, one per species,\n"
+                         "would both be positive for if sequenced identically. Not a\n"
+                         "transmission rate: shared environment, diet or batch do this too.")
+        else:
+            _caption(ax, "The same quantity for the second deposit. The colour scales are\n"
+                         "independent and the species differ, so read each matrix within\n"
+                         "itself; the pair is not a like-for-like comparison.")
 
-    # (c) observed vs null
+    # (c) observed against its null, every deposit at once
     ax = fig.add_subplot(gs[1, 0])
     _panel_label(ax, "c")
-    pairs = conn[~conn["self_pair"]] if "self_pair" in conn else conn
-    if "mean_expected_shared_lineages_null" in pairs:
+    null_parts, lim_max, lim_min, above = [], 0.0, float("inf"), []
+    for d in conn_deposits:
+        c_conn = d["conn"]
+        pairs = c_conn[~c_conn["self_pair"]] if "self_pair" in c_conn else c_conn
+        if "mean_expected_shared_lineages_null" not in pairs:
+            continue
         ax.scatter(pairs["mean_expected_shared_lineages_null"],
                    pairs["mean_expected_shared_lineages"],
-                   s=6, alpha=0.7, color=palette.get("accent", "#3B6EA5"))
-        lim = [0, float(max(pairs["mean_expected_shared_lineages"].max(),
-                            pairs["mean_expected_shared_lineages_null"].max())) * 1.05]
+                   s=5, alpha=0.65, color=d["colour"], label=d["label"])
+        fit = pairs["mean_expected_shared_lineages"]
+        null = pairs["mean_expected_shared_lineages_null"]
+        lim_max = max(lim_max, float(fit.max()), float(null.max()))
+        lim_min = min(lim_min, float(fit[fit > 0].min()),
+                      float(null[null > 0].min()))
+        above.append((d["label"].split(" ")[0], int((fit > null).sum()), len(pairs),
+                      float((fit / null).median())))
+        part = pairs.copy()
+        part["dataset"] = d["label"]
+        null_parts.append(part)
+        s_perm = d["store"].connectivity_permutation()
+        if s_perm is not None and len(s_perm):
+            sources["Figure6c_permutation_"
+                    + d["label"].split(" ")[0]] = s_perm
+    if lim_max > 0:
+        # Linear axes put He's 306 pairs in a blob at the origin, where the
+        # whole point of the panel -- how far above the diagonal they sit --
+        # could not be read. The deposits differ by about fiftyfold in level
+        # and all values are strictly positive, so log-log shows both.
+        lim = [lim_min * 0.7, lim_max * 1.4]
         ax.plot(lim, lim, color="#999999", linewidth=0.7, linestyle="--")
+        ax.set_xscale("log")
+        ax.set_yscale("log")
         ax.set_xlim(lim)
         ax.set_ylim(lim)
-        ax.set_xlabel("Marginal null (no host × family term)")
-        ax.set_ylabel("Fitted model")
-    sources["Figure6c_null"] = pairs
-    if perm is not None and len(perm):
-        sources["Figure6c_permutation_null"] = perm
+        ax.set_aspect("equal", adjustable="box")
+        ax.legend(frameon=False, fontsize=4.8, loc="upper left")
+    ax.set_xlabel("Marginal null (no host \u00d7 family term)")
+    ax.set_ylabel("Fitted model")
     ax.set_title("Connectivity against its null", fontsize=7)
-    _caption(ax, "Each point is a host pair. The dashed line is equality. Points above\n"
-                 "it are pairs whose shared detections the host × family term raises\n"
-                 "above what host and family alone would give.")
+    lead = "   \u00b7   ".join(f"{n}: {k} of {m} above, median {r:.1f}\u00d7"
+                            for n, k, m, r in above) if above else None
+    # Three lines: a fourth runs into the figure footnote.
+    _caption(ax, "Each point is a host pair, every deposit together, on log axes.\n"
+                 "Distance above the dashed equality line is what the host \u00d7 family\n"
+                 "term adds over host and family alone \u2014 not transmission.", lead=lead,
+             lead_color=palette.get("accent", "#3B6EA5"))
+    if null_parts:
+        sources["Figure6c_null"] = pd.concat(null_parts, ignore_index=True)
 
     # (d) connectivity vs phylogenetic distance
     ax = fig.add_subplot(gs[1, 1])

@@ -1049,30 +1049,42 @@ from 24,378 source cells across 239 libraries to 20,188 assessable cells
 across 206; Xiang from 2,380 across 68 to 1,575 across 45, and to 703 across
 37 at lineage resolution. Habitat labelling is the lossy step in both.
 
-**Figure 2 — Is the comparison admissible?**
-(a) Libraries per habitat level with the unclassified fraction kept visible —
-the quantity behind Xiang's G4 failure. (b) Host species by habitat pole,
-with species present at both marked. He: only *Erinaceus amurensis* and
-*Hystrix brachyura*, carrying 29.1% of libraries. Xiang: *Rattus norvegicus*
-and *R. tanezumi*, carrying 95.6%. He's contrast is therefore substantially
-between species; Xiang's is not. (c) Effective sequencing depth by habitat.
-He: agricultural 18.07 M, wild 20.48 M. Xiang: settlement 4.13 M against
-greenspace 13.79 M — the higher-detection arm is the shallower one, so depth
-cannot be generating the observed direction. (d) Site geography. He's deposit
-publishes no usable coordinates, so this panel is empty for it: a gap in the
-deposit, not a failure of the figure.
+**Figure 2 — Is the comparison admissible?** Sun's deposit is named in every
+caption rather than dropped: as a table of habitat strata it has no libraries,
+so it can populate no panel here.
+(a) Site geography for every deposit that published coordinates. Xiang's 68
+sites are plotted; He publishes 239 sites with no usable longitude or
+latitude, which the panel states. (b) The quantity gate G5 tests: the share of
+each deposit's habitat-classified libraries belonging to host species present
+at both poles with at least two libraries each, against the 30% floor. He
+29.1% over two species (*Erinaceus amurensis*, *Hystrix brachyura*) — a fail;
+Xiang 95.6% over two (*Rattus norvegicus*, *R. tanezumi*) — a pass. He's
+contrast is therefore substantially between species, Xiang's is not. The
+panel reads these from the gate's own stored metrics, so it cannot disagree
+with the gate it illustrates; per-species counts are in the source tables.
+(c) Effective sequencing depth at each deposit's two poles. He: agricultural
+18.07 M, wild 20.48 M. Xiang: settlement 4.13 M against greenspace 13.79 M —
+the higher-detection arm is the shallower one, so depth cannot be generating
+the observed direction. (d) The exclusion waterfall for both deposits on a
+shared log axis, source records through to assessable cells, with libraries
+bracketed.
 
 **Figure 3 — How the estimate is built.**
-(a) Unadjusted per-library detection rates by habitat. (b) The same quantity
-after g-computation to a common reference population at a new site and a new
-sequencing batch. (c) The standardized contrast overall and re-expressed per
-viral family. Family rows are one habitat coefficient evaluated at each
-family's baseline, not independent tests; they share a p_direction (0.782 for
-He, 0.954 for Xiang) and the panel is annotated to say so. (d) The model
-ladder by PSIS-LOO. He: M0 −922.12, M1 −886.82, M2 −886.46, M3 −794.59; site
-alone buys 0.4 ELPD, habitat plus host-by-family buys 91.9. Xiang: M0
-−184.45, M3 −182.10, a difference of 2.35 against dse 2.20 — not
-distinguishable.
+(a) Unadjusted per-library detection rates at each deposit's own poles.
+(b) The estimand itself: each deposit's posterior for its standardized
+habitat difference after g-computation to a common reference population at a
+new site and a new sequencing batch. All three deposits appear, Sun included,
+because the difference is the one posterior every deposit has; mass on both
+sides of zero is an interval that contains it. (c) The standardized contrast
+overall, in bold, then re-expressed per viral family, grouped and ruled by
+deposit. Family rows are one habitat coefficient evaluated at each family's
+baseline, not independent tests; they share a p_direction with their overall
+row (0.782 for He, 0.954 for Xiang). (d) The model ladder by PSIS-LOO, each
+deposit scored against its own best rung, because ELPD is on a different
+scale for each and a shared axis would invite a comparison that means
+nothing. He: M0 −922.12, M1 −886.82, M2 −886.46, M3 −794.59; site alone buys
+0.4 ELPD, habitat plus host-by-family buys 91.9. Xiang: M0 −184.45, M3
+−182.10, a difference of 2.35 against dse 2.20 — not distinguishable.
 
 **Figure 4 — What could explain it away?**
 (a) Every prior variant and restriction that could be fitted, in all three
@@ -1110,9 +1122,18 @@ source tables: He Brier 0.0151–0.0195, mean lpd −0.0722 to −0.0920, AUC
 0.726–0.825; Xiang mean lpd −0.2655, Brier 0.0744, AUC 0.786.
 
 **Supplementary Figure 1 — Cross-host connectivity.** Generated for both
-deposits, but with two to three host species per deposit after the contrast
-restriction it is too thin to carry a conclusion, and is supplementary for
-that reason.
+library-level deposits. (a, b) The posterior matrix C(i,j) takes one deposit
+per panel: it is a deposit's species against themselves, so no single heatmap
+can hold more than one, and the colour scales are independent. (c) Observed
+against the marginal null for both deposits together, on log axes — the
+deposits differ about fiftyfold in level, and on linear axes He's 306 pairs
+collapsed into the corner. All 306 He pairs sit above the null, at a median
+3.5×; all 6 Xiang pairs sit above it at a median 1.0×, which is to say barely.
+A null that removes the host × family term is not a null of no transmission,
+and nothing in the panel measures transmission. (d) Connectivity against host
+relatedness is left uncomputed: no host phylogeny was supplied. With two to
+three host species per deposit after the contrast restriction the figure is
+too thin to carry a conclusion, and is supplementary for that reason.
 
 **Figure S1 — Shandong: a non-built arm, and what carries it.**
 (a) Every pathogen × habitat cell with its denominator, as animals positive
