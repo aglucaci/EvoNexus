@@ -169,6 +169,17 @@ def _statistics(store: ArtifactStore, figure: str) -> list[str]:
             "Random effects of held-out sites and batches were integrated over their "
             "estimated population distributions, not estimated from held-out data."
         )
+        draws = store.draw_sensitivity()
+        if draws is not None and len(draws):
+            n_excl = int(draws["excludes_zero"].sum())
+            lengths = sorted(draws["draws_per_chain"].unique())
+            lines.append(
+                f"Panel d refits the contrast at {', '.join(str(n) for n in lengths)} "
+                f"post-warmup draws per chain across "
+                f"{draws['seed'].nunique()} sampler seeds "
+                f"({len(draws)} fits); {n_excl} exclude zero. Spread within a chain "
+                "length is across seeds alone and is therefore sampling noise."
+            )
     return lines
 
 

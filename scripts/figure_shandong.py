@@ -106,11 +106,15 @@ def main() -> int:
     ax.set_yticklabels([p.replace(" ", "\n", 1) for p in paths], fontsize=4.8)
     ax.invert_yaxis()
     ax.set_xlabel("Animals positive (%), with 95% Wilson interval")
-    ax.set_title("Every cell has a denominator", fontsize=7)
+    ax.set_title("Every cell has a denominator", pad=14, fontsize=7)
     XMAX = 15.0
     over = [(hi, yy) for hi, yy in getattr(ax, "_wilson_tops", []) if hi > XMAX]
     ax.set_xlim(0, XMAX)
-    ax.legend(frameon=False, fontsize=4.8, loc="center right")
+    # Inside the axes the legend sat on top of the Wilson intervals, which run
+    # the full width of the panel. Above the axes it covers nothing.
+    ax.legend(frameon=False, fontsize=4.8, loc="lower center",
+              bbox_to_anchor=(0.5, 1.005), ncols=3, handlelength=1.1,
+              columnspacing=1.4, borderpad=0.0)
     if over:
         word = "interval extends" if len(over) == 1 else "intervals extend"
         ax.text(XMAX, len(paths) - 0.5, f"{len(over)} {word} past {XMAX:.0f}%",

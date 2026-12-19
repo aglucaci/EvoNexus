@@ -1070,8 +1070,14 @@ residential contributes 324 animal-screenings against rural residential's
 housing.
 
 **Supplementary Figure 2 — Viral evolutionary structure.** Not generated.
-Neither deposit provides sequence data through the current acquisition path;
-the pipeline emits an explicit placeholder rather than an empty panel.
+Neither deposit provides sequence data through the current acquisition path,
+so the subworkflow's entry condition was never met. The page states what the
+figure would have answered, what is missing, and the three conditions that
+would produce it: sequences deposited alongside library-level habitat and
+host assignment, at least eight lineages clearing the eligibility gate in two
+or more resolved host species each, and the external tools available to the
+run. It is a placeholder that names its own requirements rather than an empty
+panel.
 
 ---
 
