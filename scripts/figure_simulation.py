@@ -30,8 +30,8 @@ OVERLAP_C = {0.29: "#C2555A", 0.50: "#C9A227", 0.80: PAL["settlement"]}
 
 
 def caption(ax, text):
-    ax.text(0.0, -0.32, text, transform=ax.transAxes, fontsize=5.3,
-            color="#50646C", va="top", ha="left", wrap=True)
+    ax.text(0.0, -0.30, text, transform=ax.transAxes, fontsize=5.2,
+            color="#50646C", va="top", ha="left", linespacing=1.45)
 
 
 def main() -> int:
@@ -42,14 +42,14 @@ def main() -> int:
                          "font.sans-serif": STYLE["font_family"],
                          "font.size": STYLE["font_size_pt"]})
     fig = plt.figure(figsize=(STYLE["width_mm"] / 25.4, STYLE["height_mm"] / 25.4))
-    gs = GridSpec(2, 2, figure=fig, hspace=0.78, wspace=0.42,
-                  top=0.845, bottom=0.155, left=0.115, right=0.96)
+    gs = GridSpec(2, 2, figure=fig, hspace=0.95, wspace=0.42,
+                  top=0.845, bottom=0.185, left=0.115, right=0.96)
     fig.suptitle("Figure S2 \u00b7 Synthetic deposits: what the comparison would require",
                  fontsize=9, fontweight="bold", y=0.955)
     fig.text(0.5, 0.905,
-             "The estimator recovers a known effect. Detecting one needs roughly 60 libraries per arm "
-             "at high host\noverlap \u2014 and neither real deposit is close. All data on this page are "
-             "synthetic.",
+             "The estimator recovers a known effect, but no design in this grid detects a realistic one: "
+             "at an effect\nthe size of He's own, 240 libraries at high host overlap still excludes zero "
+             "in a third of replicates.\nAll data on this page are synthetic.",
              ha="center", va="center", fontsize=7.6, color="#1F3A44", wrap=True,
              bbox={"boxstyle": "round,pad=0.55", "facecolor": "#EEF3F5",
                    "edgecolor": "#BBD0D6", "linewidth": 0.7})
@@ -72,10 +72,11 @@ def main() -> int:
     cov = rec.groupby("beta_U_true").covered.mean()
     ax.set_title("the estimator recovers what generated the data",
                  fontsize=6.6, color="#1F3A44", loc="left", pad=3)
-    caption(ax, "One vertical bar per synthetic deposit at He's shape (206 libraries, 49 lineages, "
-                "18 hosts), full screening.\nDashed line is equality. 95% interval coverage: "
-                + ", ".join(f"{b:.2f} \u2192 {c:.0%}" for b, c in cov.items())
-                + f" over {rec.replicate.nunique()} replicates.")
+    caption(ax, "One bar per synthetic deposit at He's shape: 206 libraries,\n"
+                "49 lineages, 18 hosts, full screening. Dashed line is equality.\n"
+                "95% interval coverage "
+                + ", ".join(f"{b:.2f}: {c:.0%}" for b, c in cov.items())
+                + f", over {rec.replicate.nunique()} replicates.")
 
     # ---- (b) and (c) power by overlap -----------------------------------
     for k, (b, cell) in enumerate([(0.35, gs[0, 1]), (0.70, gs[1, 0])]):
@@ -93,6 +94,8 @@ def main() -> int:
         ax.set_xscale("log")
         ax.set_xticks(sorted(sub.libraries_per_arm.unique()))
         ax.get_xaxis().set_major_formatter(plt.ScalarFormatter())
+        ax.get_xaxis().set_minor_formatter(plt.NullFormatter())
+        ax.tick_params(axis="x", which="minor", length=2)
         ax.set_xlabel("libraries per arm")
         ax.set_ylabel("proportion excluding zero")
         delta = sub.delta_true.mean()
@@ -100,8 +103,9 @@ def main() -> int:
                      fontsize=6.6, color="#1F3A44", loc="left", pad=3)
         if k == 0:
             ax.legend(fontsize=5.2, frameon=False, loc="upper left")
-        caption(ax, "Dotted line marks 80%. Host overlap is the quantity gate G5 scores; "
-                    "29% is He's realised value,\nwhich fails the 30% floor.")
+        caption(ax, "Dotted line marks 80%. Host overlap is what gate G5 scores;\n"
+                    "29% is He's realised value, which fails the 30% floor.\n"
+                    "32 replicates per point.")
 
     # ---- (d) where the real deposits sit --------------------------------
     ax = fig.add_subplot(gs[1, 1])
@@ -119,8 +123,8 @@ def main() -> int:
         ax.text(j, i, f"{v:.0%}", ha="center", va="center", fontsize=5.0,
                 color="white" if v > 0.55 else "#1F3A44")
     # The real deposits, placed by their own smaller arm and realised overlap.
-    for label, n_arm, ov, dy in [("He\n83 libs, 29%", 83, 0.29, 0.18),
-                                 ("Xiang\n7 libs, 96%", 7, 0.96, -0.30)]:
+    for label, n_arm, ov, dx, dy in [("He  83 libs, 29%", 83, 0.29, -42, -12),
+                                      ("Xiang  7 libs, 96%", 7, 0.96, 6, 9)]:
         x = float(np.interp(np.log10(n_arm), np.log10(piv.columns.astype(float)),
                             np.arange(len(piv.columns))))
         y = float(np.interp(ov, piv.index.astype(float), np.arange(len(piv.index))))
@@ -128,14 +132,14 @@ def main() -> int:
         y = float(np.clip(y, -0.45, len(piv.index) - 0.55))
         ax.plot(x, y, "*", color="#C2555A", markersize=7, markeredgecolor="white",
                 markeredgewidth=0.5, zorder=6)
-        ax.annotate(label, (x, y), textcoords="offset points", xytext=(6, dy * 22),
+        ax.annotate(label, (x, y), textcoords="offset points", xytext=(dx, dy),
                     fontsize=5.0, color="#C2555A", fontweight="bold")
     fig.colorbar(im, ax=ax, fraction=0.035, pad=0.03).ax.tick_params(labelsize=5)
     ax.set_title("neither deposit reaches the region where it would work",
                  fontsize=6.6, color="#1F3A44", loc="left", pad=3)
-    caption(ax, "Proportion of synthetic deposits whose interval excludes zero, at an effect of 0.35 "
-                "on the logit.\nStars mark each real deposit's smaller arm and realised host overlap; "
-                "both are plotted at the\nedge of the grid where they fall outside it.")
+    caption(ax, "Proportion excluding zero at an effect of 0.35 on the logit.\n"
+                "Stars mark each real deposit's smaller arm and realised overlap,\n"
+                "clipped to the grid edge where they fall outside it.")
 
     fig.text(0.5, 0.055,
              "SYNTHETIC DATA \u2014 generated by scripts/simulate_study.py from parameters in "

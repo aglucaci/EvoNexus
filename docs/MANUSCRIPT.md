@@ -41,8 +41,10 @@ is distinguishable from zero: He, agricultural minus wild, 0.0045 (95% HDI
 0.1268). An apparent exclusion of zero in the Xiang contrast proved to be an
 artefact of an unconverged sampler. Simulation at He's exact shape shows
 these nulls were close to inevitable: at He's own estimated effect size, that
-design excludes zero in 38% of replicates, so the larger of the two deposits
-could not have detected the effect it itself estimates. A third deposit, published as habitat strata, carries the
+design excludes zero in 25% of replicates, so the larger of the two deposits
+could not have detected the effect it itself estimates. A design sweep finds no
+combination of library count and host overlap we simulated that reaches 80%
+power at that effect. A third deposit, published as habitat strata, carries the
 non-built arm the other two lack; its contrast excludes zero, but the
 exclusion rests entirely on one pathogen with a known field reservoir.
 
@@ -482,26 +484,27 @@ the two are worth separating before either interval is interpreted. We
 therefore generated synthetic deposits at He's exact shape — 206 libraries,
 49 lineages, 18 hosts, 10,094 cells, 60% host overlap and, generously,
 complete screening — at three known habitat effects, and fitted each with the
-same model and priors (24 replicates per effect).
+same model and priors (40 replicates per effect).
 
 | True $\beta_U$ | True $\Delta$ | Posterior mean | Bias | 95% interval coverage | Excludes zero |
 |---|---|---|---|---|---|
-| 0.00 | 0.00000 | −0.033 | −0.033 | 96% | 4% (1–20%) |
-| 0.35 | 0.00573 | 0.327 | −0.023 | 92% | **38% (21–57%)** |
-| 0.70 | 0.01351 | 0.673 | −0.027 | 96% | 88% (69–96%) |
+| 0.00 | 0.00000 | −0.036 | −0.036 | 95% | 5% (1–17%) |
+| 0.35 | 0.00573 | 0.317 | −0.033 | 95% | **25% (14–40%)** |
+| 0.70 | 0.01352 | 0.673 | −0.027 | 95% | 95% (83–99%) |
 
-The estimator behaves. Coverage sits at 92–96% against a nominal 95%, the
-bias is under 0.04 on the logit and runs toward zero, as the regularizing
-prior on $\beta_U$ implies it should, and at a true effect of exactly zero
-the interval excludes zero 4% of the time. Nothing in the pipeline is
+The estimator behaves. Coverage is 95% at all three effects against a
+nominal 95%, the bias is under 0.04 on the logit and runs toward zero, as the
+regularizing prior on $\beta_U$ implies it should, and at a true effect of
+exactly zero the interval excludes zero 5% of the time. Nothing in the pipeline is
 manufacturing effects, which is the precondition for reading anything else
 reported here.
 
 The middle row is the finding. He's own fitted odds ratio of 1.45 corresponds
 to $\beta_U \approx 0.37$, essentially the simulated 0.35. At that effect,
 in a deposit of He's size and composition, this analysis excludes zero in
-**38% of replicates** (95% interval 21–57%). The effect would have to be
-roughly twice as large on the logit before the design found it reliably.
+**25% of replicates** (95% interval 14–40%). The effect would have to be
+twice as large on the logit before the design found it reliably: at
+$\beta_U = 0.70$ the same deposit excludes zero 95% of the time.
 
 This changes what the preceding table means. He's interval is not evidence
 that habitat does not matter; it is what an adequately analysed but
@@ -510,6 +513,63 @@ reporting that we failed to detect an effect. We are reporting that a deposit
 of this size could not have detected the effect it itself estimates, and that
 this was knowable before the model was fitted. Xiang, with 37 libraries
 against He's 206, is further from that threshold, not closer.
+
+### What a deposit would have to look like
+
+The recovery study fixes He's shape and varies the effect. The complementary
+question is what shape would work, so we swept library count and host overlap
+at the same three effects: 15, 30, 60 and 120 libraries per arm crossed with
+host overlap targeted at 29% (He's realised value), 50% and 80%, 32
+replicates per cell, 1,152 fits in all. Overlap is targeted rather than set,
+and the realised means are 20%, 41% and 74%; gate G5's 30% floor passes 12%,
+84% and 100% of deposits in the three bands, which is the gate behaving as
+specified rather than a nuisance.
+
+Proportion of replicates whose interval excludes zero:
+
+| Libraries per arm | Overlap 29% | Overlap 50% | Overlap 80% |
+|---|---|---|---|
+| **effect 0.00** | | | |
+| 15 | 6% | 3% | 3% |
+| 30 | 3% | 6% | 3% |
+| 60 | 6% | 6% | 0% |
+| 120 | 9% | 0% | 6% |
+| **effect 0.35** | | | |
+| 15 | 3% | 0% | 3% |
+| 30 | 12% | 3% | 3% |
+| 60 | 9% | 22% | 25% |
+| 120 | 31% | 25% | **34%** |
+| **effect 0.70** | | | |
+| 15 | 3% | 3% | 6% |
+| 30 | 19% | 25% | 31% |
+| 60 | 38% | 44% | **75%** |
+| 120 | 62% | 78% | **91%** |
+
+Three things follow. First, the false-positive rate is controlled across the
+whole grid: at a true effect of zero no cell exceeds 9%, and every Wilson
+interval covers 5%. An earlier sweep at 8 replicates appeared to show
+inflation at low overlap; it did not survive replication, and we record that
+here because it is the kind of pattern a small simulation invents.
+
+Second, library count dominates and host overlap modifies it. At an effect of
+0.70 the move from 60 to 120 libraries per arm is worth more than any move in
+overlap, but at 120 libraries the three overlap bands separate cleanly —
+62%, 78%, 91% — so overlap is not free. This is the design meaning of gate
+G5: without shared hosts the habitat contrast is partly a contrast between
+host sets, and the deposit pays for it in width.
+
+Third, and least comfortable, **no cell in this grid reaches 80% power at an
+effect the size of He's own**. The best, 120 libraries per arm at 80%
+overlap — 240 libraries, more than He deposited — excludes zero in 34% of
+replicates (20–52%). Adequate power at that effect needs a deposit larger
+than anything in this grid, or more lineages screened per library, or both.
+Eighty percent power is reachable at twice the effect, and there the
+requirement is concrete: roughly 120 libraries per arm at high host overlap,
+or 60 if the overlap is high and one accepts 75%.
+
+We state this plainly because it is the most useful number in the paper for
+anyone designing the next deposit, and because it is a number no reanalysis
+of existing deposits could have produced. Figure S2 plots the grid.
 
 ### The one apparent positive was a sampler artefact
 
@@ -714,7 +774,7 @@ contrast that excluded zero did so on the strength of a single pathogen whose
 field reservoir is well described, and the one that excluded zero earlier did
 so because the sampler had not converged. The nulls are not evidence of
 absence either: at the larger deposit's own shape and its own estimated
-effect, this analysis recovers that effect in 38% of replicates, so what we
+effect, this analysis recovers that effect in a quarter of replicates, so what we
 have are underpowered designs rather than informative negatives. We think
 this is worth publishing,
 because the alternative — overriding one gate, reporting 0.0590 with
