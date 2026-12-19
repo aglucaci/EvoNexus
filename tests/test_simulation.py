@@ -9,6 +9,7 @@ convention.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -145,3 +146,91 @@ def test_bad_parameters_are_refused():
     ):
         with pytest.raises(ValueError):
             generate_deposit(SimulationParameters(**bad))
+
+
+# ---------------------------------------------------------------------------
+# the study driver, and the guard against a quiet overwrite
+# ---------------------------------------------------------------------------
+def _priors():
+    from sieve.core.config import load_config
+
+    cfg = load_config("priors")
+    return cfg["variants"][cfg["default"]]
+
+
+def _fast():
+    from sieve.simulation import StudySettings
+
+    return StudySettings(replicates=1, draws=50, tune=50, chains=1)
+
+
+def test_a_study_writes_its_table_and_a_run_record_that_says_it_is_synthetic(tmp_path):
+    from sieve.simulation import run_study
+
+    summary = run_study("recover", tmp_path, "config/simulation.yaml",
+                        _priors(), _fast())
+    assert summary["synthetic"] is True
+    table = pd.read_parquet(tmp_path / "recover.parquet")
+    assert table["synthetic"].all()
+    record = json.loads((tmp_path / "run_record_recover.json").read_text())
+    assert record["synthetic"] is True
+    assert record["replicates"] == 1
+    assert "is an estimate of a real habitat effect" in record["warning"]
+
+
+def test_a_run_of_a_different_length_will_not_quietly_replace_an_earlier_one(tmp_path):
+    """The failure that actually happened: a longer run overwrote a shorter one
+    after the shorter one's numbers had been written into the manuscript."""
+    from sieve.simulation import StudySettings, run_study
+
+    run_study("recover", tmp_path, "config/simulation.yaml", _priors(), _fast())
+    with pytest.raises(FileExistsError, match="1-replicate run"):
+        run_study("recover", tmp_path, "config/simulation.yaml", _priors(),
+                  StudySettings(replicates=2, draws=50, tune=50, chains=1))
+    # and the original is untouched
+    assert len(pd.read_parquet(tmp_path / "recover.parquet")) == 3
+
+
+def test_overwrite_is_available_when_it_is_asked_for(tmp_path):
+    from sieve.simulation import StudySettings, run_study
+
+    run_study("recover", tmp_path, "config/simulation.yaml", _priors(), _fast())
+    run_study("recover", tmp_path, "config/simulation.yaml", _priors(),
+              StudySettings(replicates=2, draws=50, tune=50, chains=1),
+              overwrite=True)
+    assert len(pd.read_parquet(tmp_path / "recover.parquet")) == 6
+
+
+def test_an_unknown_study_is_refused_by_name(tmp_path):
+    from sieve.simulation import run_study
+
+    with pytest.raises(ValueError, match="unknown study"):
+        run_study("powerfudge", tmp_path, "config/simulation.yaml", _priors(), _fast())
+
+
+def test_nonsense_sampler_settings_are_refused(tmp_path):
+    from sieve.simulation import StudySettings
+
+    for bad in ({"replicates": 0}, {"draws": 0}, {"chains": -1}, {"tune": 0}):
+        with pytest.raises(ValueError):
+            StudySettings(**bad)
+
+
+def test_the_cli_exposes_the_design_stage(tmp_path):
+    """Every other stage is a subcommand; this one was a loose script."""
+    from sieve.cli import build_parser
+
+    args = build_parser().parse_args(["design", "design", "--replicates", "3"])
+    assert args.command == "design"
+    assert args.study == "design"
+    assert args.replicates == 3
+    assert args.overwrite is False
+    assert args.func.__name__ == "cmd_design"
+
+
+def test_the_script_and_the_cli_run_the_same_code(repo_root):
+    """The wrapper must not carry its own copy of the study."""
+    text = (repo_root / "scripts" / "simulate_study.py").read_text()
+    assert "from sieve.simulation import StudySettings, run_study" in text
+    for duplicated in ("def run_recover", "def run_design", "def fit_once"):
+        assert duplicated not in text, f"{duplicated} is duplicated in the wrapper"

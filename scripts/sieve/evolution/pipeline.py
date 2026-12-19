@@ -313,11 +313,25 @@ def run_evolution(
     missing_tools = sorted({
         t for t in ("mafft", "iqtree2", "hyphy") if not tools.tool_available(t)
     })
+    def _count(column: str, predicate: Any) -> int:
+        """Count rows matching ``predicate``, tolerating an absent column.
+
+        A column is absent whenever no lineage reached the stage that writes
+        it — a missing aligner leaves every lineage without ``tree_status``.
+        ``DataFrame.get`` returns None there, and comparing None yields a bare
+        bool rather than a Series, so this must not be inlined.
+        """
+        if column not in results_df.columns:
+            return 0
+        series = results_df[column]
+        return int((series.fillna(False) if predicate is True
+                    else series == predicate).sum())
+
     payload = {
         "status": "ok" if not results_df.empty else "no_lineages",
         "n_lineages_attempted": len(results_df),
-        "n_with_tree": int((results_df.get("tree_status") == "ok").sum()) if len(results_df) else 0,
-        "n_selection_eligible": int(results_df.get("selection_eligible", pd.Series(dtype=bool)).fillna(False).sum()) if len(results_df) else 0,
+        "n_with_tree": _count("tree_status", "ok"),
+        "n_selection_eligible": _count("selection_eligible", True),
         "a3_audit": verdict,
         "missing_tools": missing_tools,
         "host_covariance": str(host_cov_path) if host_cov_path else None,

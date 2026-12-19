@@ -876,7 +876,8 @@ the pipeline emits an explicit placeholder rather than an empty panel.
 ## Data and code availability
 
 All analysis code, gate thresholds, contrast declarations, priors and run
-records are in the project repository, https://github.com/aglucaci/Sieve.
+records are in the project repository, https://github.com/aglucaci/Sieve,
+released under the MIT licence.
 Every figure is accompanied by the source tables it was drawn from,
 under `results/<deposit>/report/tables/`, and every reported quantity is
 checked against those tables programmatically rather than transcribed.

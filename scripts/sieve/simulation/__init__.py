@@ -11,5 +11,13 @@ from sieve.simulation.generate import (
     generate_deposit,
     true_contrast,
 )
+from sieve.simulation.study import STUDIES, StudySettings, run_study
 
-__all__ = ["SimulationParameters", "generate_deposit", "true_contrast"]
+__all__ = [
+    "SimulationParameters",
+    "generate_deposit",
+    "true_contrast",
+    "STUDIES",
+    "StudySettings",
+    "run_study",
+]

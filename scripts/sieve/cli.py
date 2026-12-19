@@ -124,6 +124,24 @@ def cmd_evolution(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_design(args: argparse.Namespace) -> int:
+    """Design analysis on synthetic deposits. Never an estimate of a real effect."""
+    from sieve.core.config import config_dir, load_config
+    from sieve.simulation import StudySettings, run_study
+
+    priors_cfg = load_config("priors")
+    priors = priors_cfg["variants"][priors_cfg["default"]]
+    settings = StudySettings(replicates=args.replicates, draws=args.draws,
+                             tune=args.tune, chains=args.chains)
+    _print(run_study(
+        study=args.study, out_dir=args.out_dir,
+        simulation_config=config_dir() / "simulation.yaml", priors=priors,
+        settings=settings, overwrite=args.overwrite,
+        progress=console.step,
+    ))
+    return 0
+
+
 def cmd_validate(args: argparse.Namespace) -> int:
     from sieve.validation.crossval import run_validation
 
@@ -656,6 +674,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--chains", type=int, default=None)
     p.add_argument("--synthetic", action="store_true")
     p.set_defaults(func=cmd_validate)
+
+    p = sub.add_parser("design", parents=[_common],
+                       help="design analysis on synthetic deposits (never a real estimate)")
+    p.add_argument("study", choices=["recover", "design"])
+    p.add_argument("--out-dir", default="results/simulation")
+    p.add_argument("--replicates", type=int, default=30)
+    p.add_argument("--draws", type=int, default=600)
+    p.add_argument("--tune", type=int, default=600)
+    p.add_argument("--chains", type=int, default=2)
+    p.add_argument("--overwrite", action="store_true",
+                   help="replace an existing run made with a different replicate count")
+    p.set_defaults(func=cmd_design)
 
     p = sub.add_parser("report", parents=[_common], help="generate figures, tables and legends")
     p.add_argument("--compare", default=None,
