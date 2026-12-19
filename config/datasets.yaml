@@ -33,6 +33,17 @@
 # animal by cox1 barcoding, and a published 76 x 653 pathogen-by-individual
 # RPM matrix in which 97.7% of the 49,628 cells are explicit zeros, screened
 # against one common panel.
+#
+# Xin is NOT the primary deposit, and these entries are not a promise that it
+# will be analysed. On inspection its two habitats were sampled at identical
+# coordinates and no per-animal habitat label is published at any level, so no
+# spatial join can recover the exposure. It therefore fails the two-arm
+# requirement outright and appears in the paper as the most informative
+# deposit that the design defeats. Its sources stay enabled because screening
+# it is what established that, and because one additional table from those
+# authors would make it usable. The deposits actually analysed are
+# he2022_game_animals, wuhan_shenzhen_megacities and
+# shandong_vector_surveillance.
 
 schema_version: 1
 
@@ -167,17 +178,21 @@ sources:
 
   he2022_game_animals:
     tier: processed
-    enabled: false
+    enabled: true
     kind: manual
-    title: "He et al. 2022 game-animal virome (candidate pooling comparison)"
+    title: "He et al. 2022 game-animal virome (analysed deposit)"
     doi: "10.1016/j.cell.2022.02.014"
     note: >-
-      239 pooled libraries; Table S2 is described as RPM per viral species per
-      library. If its zeros prove explicit, it would serve as the pooled-design
-      counterpart to Xin et al.'s unpooled libraries — the role the
-      individual-bat dataset played in the bat version of this study, inverted.
-      Not enabled: the table has not been inspected, so nothing here may
-      assume it.
+      239 pooled libraries; Table S2 is RPM per viral species per library.
+      Inspected and enabled: the zeros are explicit, so the table supports the
+      three-state response, and this is now an analysed deposit rather than a
+      candidate. It fails gate G5 — only Erinaceus amurensis and Hystrix
+      brachyura occur at both poles with two or more libraries each, carrying
+      29.1% of habitat-classified libraries against a 30% floor — and that
+      failure is a result the paper reports, not a reason to withhold the
+      source. The earlier note here said the table had not been inspected and
+      that nothing may assume it; both statements were overtaken by the
+      analysis and are corrected rather than left standing.
 
   btcn_virome_figshare:
     tier: processed
