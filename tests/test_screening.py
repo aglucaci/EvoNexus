@@ -414,3 +414,42 @@ def test_shandong_table1_reproduces_the_published_totals():
     screened, positive = mod.TABLE1["Francisella tularensis"]
     assert positive[mod.HABITATS.index("Other habitats")] is None
     assert screened[mod.HABITATS.index("Other habitats")] == 6
+
+
+# ---------------------------------------------------------------------------
+# Cambodia: the second transcribed table, checked the same way
+# ---------------------------------------------------------------------------
+
+def test_cambodia_table1_reproduces_the_published_totals():
+    """Table 1's strata must keep reconciling with the paper's own figures.
+
+    Like the Shandong table, this one exists only as constants in a script,
+    because `results/` is not tracked. The module asserts the interface
+    columns against the published Overall column and against four independent
+    numbers in the abstract -- the per-pathogen prevalences and the per-
+    interface any-virus rates -- so a mistyped cell cannot pass quietly.
+    """
+    import importlib.util
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parent.parent / "scripts"
+           / "transcribe_cambodia_table1.py")
+    spec = importlib.util.spec_from_file_location("transcribe_cambodia", src)
+    mod = importlib.util.module_from_spec(spec)
+    # Importing runs the module's own reconciliation assertions.
+    spec.loader.exec_module(mod)
+
+    assert len(mod.frame) == 18
+    assert int(mod.frame.n_screened.sum()) == 2250      # 750 animals x 3 panels
+    assert int(mod.frame.n_positive.sum()) == 78
+    # Nine screened zeros are the whole reason this deposit is usable: they
+    # are reported absences, not omitted rows.
+    assert int((mod.frame.n_positive == 0).sum()) == 9
+    assert set(mod.HABITAT.values()) == {"settlement", "intermediate", "non_built"}
+    # Both poles must be present, or there is no contrast to estimate.
+    assert {"settlement", "non_built"} <= set(mod.frame.habitat)
+    # Urban is the only interface carrying all three pathogens; the gap
+    # between its cell sum and the abstract's any-virus rate is co-infection.
+    assert mod.CO_INFECTIONS == 5
+    # No cell may claim more positives than animals screened.
+    assert bool((mod.frame.n_positive <= mod.frame.n_screened).all())

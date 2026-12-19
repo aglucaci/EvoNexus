@@ -194,6 +194,30 @@ sources:
       that nothing may assume it; both statements were overtaken by the
       analysis and are corrected rather than left standing.
 
+  cambodia_rodent_interfaces:
+    tier: processed
+    enabled: true
+    kind: manual
+    title: "Guillebaud et al. 2026 Cambodia rodent interfaces (analysed deposit)"
+    doi: "10.1128/spectrum.01394-25"
+    preprint_doi: "10.1101/2025.02.09.25321973"
+    note: >-
+      A habitat-stratum deposit, like shandong_vector_surveillance and unlike
+      the two library-level ones: 750 rodents screened across urban,
+      semi-urban and rural interfaces over two seasons, for three virus
+      genera. Table 1 carries a denominator behind every cell and prints nine
+      screened zeros, which is what makes the contrast estimable.
+      Transcribed by scripts/transcribe_cambodia_table1.py and fitted by
+      scripts/analyze_cambodia.py.
+      Two limits travel with it. The assay is targeted at three genera, not
+      metatranscriptomic, so a negative cell means negative for that genus
+      and says nothing about any other lineage. And the non-built arm is
+      village and farmland rather than wilderness, so the gradient is weaker
+      than the estimand asks for.
+      Read from the preprint full text because Europe PMC returns HTTP 500
+      for the published record at PMC12772294; the two carry the same
+      Table 1.
+
   btcn_virome_figshare:
     tier: processed
     enabled: false

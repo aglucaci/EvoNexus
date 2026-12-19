@@ -192,6 +192,7 @@ DISPLAY_NAMES = {
     "he2022_game_animals": "He 2022 \u00b7 game animals",
     "wuhan_shenzhen_megacities": "Xiang 2026 \u00b7 Wuhan\u2013Shenzhen",
     "shandong_vector_surveillance": "Sun 2024 \u00b7 Shandong",
+    "cambodia_rodent_interfaces": "Guillebaud 2026 \u00b7 Cambodia",
     "xin2025_guangdong": "Xin 2025 \u00b7 Guangdong",
 }
 

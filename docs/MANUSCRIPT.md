@@ -187,6 +187,11 @@ deposit at all, so Table 1 of the article is transcribed by
 `scripts/transcribe_shandong_table1.py`; a test requires the transcribed
 per-habitat cells to reproduce every total the published table prints, which
 is the only check available when the source is a table in a PDF.
+**Guillebaud et al. [15]** is the same case and is transcribed the same way
+by `scripts/transcribe_cambodia_table1.py`. There the check is stronger than
+a single Total column: the interface columns must sum to the published
+Overall column, and the per-genus prevalences and per-interface any-virus
+rates stated in the abstract must each fall out of the transcribed cells.
 
 Host species strings are resolved against a controlled vocabulary. A library
 from a documented multi-species pool resolves to `mixed` and an unresolved
@@ -877,6 +882,50 @@ forestland, etc." as a single published bucket, so agricultural and wild are
 not separable — the same loss as Xiang's mixed pools, arriving from a
 different direction.
 
+### A fourth deposit excludes zero, and pathogens found in one arm carry it
+
+Guillebaud et al. [15] screened 750 rodents across urban, semi-urban and
+rural trapping interfaces in Cambodia over a rainy and a dry season, for
+three virus genera. Table 1 gives positives against a stated animal
+denominator in every cell, and nine of its eighteen cells are a screened
+zero. As with Sun, every total the paper prints independently — the
+per-genus prevalences and the per-interface any-virus rates — reproduces
+from the transcribed cells; the urban gap between the two reconciles at
+exactly five co-infected animals.
+
+Fitted at its own grain, with season in the model because the interfaces are
+imbalanced across seasons in opposite directions, settlement minus non-built
+is **+0.0439 (95% HDI +0.0265 to +0.0608)**, $p_{\mathrm{dir}}$ 1.00,
+converged at $\hat{R} = 1.00$ with bulk and tail ESS above 3,000. Taken at
+face value this is the clear positive urbanisation effect the literature
+expects, and the only one in this work.
+
+It does not survive the question Figure 2b asks of the library deposits.
+Hantavirus was detected in 25 of 282 urban animals and in none of the 242
+rural or 226 semi-urban ones; HEV-C in 14 of 282 urban and none elsewhere.
+Arenavirus is the only genus present at both poles, and across them it is
+flat: 7 of 282 in settlement (2.5%) against 5 of 242 in non-built (2.1%).
+Restricted to it, the contrast is **−0.0036 (−0.0321 to +0.0231)**,
+$p_{\mathrm{dir}}$ 0.60 — a null. Every variant that retains a genus seen in
+only one arm excludes zero; the one variant confined to the genus seen in
+both does not.
+
+This is the same failure as He's, one level down. Gate G5 asks whether a
+habitat contrast rests on host species present at both poles, because a
+species seen at one pole can only contribute a between-species difference. A
+genus seen at one pole can only contribute a between-genus difference, and
+here two of three genera are in that position. Arenavirus is in fact highest
+in the semi-urban arm (27 of 226, 11.9%), which is neither pole, so the
+gradient is not even monotone in the one genus that can be compared.
+
+Three limits travel with the deposit. The grain is a habitat stratum, so
+these rows cannot enter the likelihood of §Likelihood and must never be
+pooled with He or Xiang. The assay is targeted at three genera rather than
+metatranscriptomic, so a negative cell means negative *for that genus* and
+is silent about every other lineage — a narrower third state than the
+library deposits provide. And the non-built arm is village and farmland
+rather than wilderness, the same compression as Sun's single bucket.
+
 ### Model adequacy
 
 Held-out calibration tracks the diagonal for He across five site-held-out
@@ -996,12 +1045,19 @@ second is already achievable in a surveillance table: their single dash
 meaning "no testing was conducted" is, in our registry of twenty candidate
 datasets, the only place an author printed the third state themselves.
 
-**Conclusion.** The honest summary of three deposits, seven model fits and
-nineteen sensitivity variants is that we do not know whether virus detection
-differs by habitat, and that the deposits available cannot tell us. The one
-contrast that excluded zero did so on the strength of a single pathogen whose
-field reservoir is well described, and the one that excluded zero earlier did
-so because the sampler had not converged. The nulls are not evidence of
+**Conclusion.** The honest summary of four deposits, eight model fits and
+twenty-five sensitivity variants is that we do not know whether virus
+detection differs by habitat, and that the deposits available cannot tell us.
+Three contrasts excluded zero and none survives its own restriction. Sun's
+did so on the strength of a single pathogen whose field reservoir is well
+described. Guillebaud's — the only positive one, and the only result here
+that points the way the literature expects — did so on the strength of two
+genera detected in the urban arm and in no other; restricted to the one
+genus present at both poles it is a null. Xiang's excluded zero only because
+the sampler had not converged. That the same structural failure appears in a
+library deposit as a host-overlap failure and in a stratum deposit as a
+pathogen-overlap failure is the paper's point arriving twice by different
+routes. The nulls are not evidence of
 absence either: at the larger deposit's own shape and its own estimated
 effect, this analysis recovers that effect in a quarter of replicates, so what we
 have are underpowered designs rather than informative negatives. We think
@@ -1016,25 +1072,28 @@ better models, and the gap is measurable today.
 
 ## Figures
 
-The figures are one set covering all three deposits, not one set per deposit.
+The figures are one set covering all four deposits, not one set per deposit.
 Every panel that a deposit has a value for shows it, and a panel a deposit
-cannot populate names that deposit rather than dropping it silently: Sun's is
-a table of habitat strata, so it has no library-level sampling structure, no
-model ladder and no held-out folds, and it appears in the panels built on the
-contrast and its sensitivity. Counts in the figures are computed from the
+cannot populate names that deposit rather than dropping it silently: Sun's
+and Guillebaud's are tables of habitat strata, so they have no library-level
+sampling structure, no model ladder and no held-out folds, and they appear in
+the panels built on the contrast and its sensitivity. Counts in the figures are computed from the
 artifacts rather than written into the captions, so a figure cannot assert
 "neither deposit" while showing three.
 
 **Figure 1 — The result.**
-(a) Standardized habitat contrasts for all three deposits against zero. He,
+(a) Standardized habitat contrasts for all four deposits against zero. He,
 agricultural minus wild: 0.0045 (95% HDI −0.0082, 0.0157), p_direction 0.782.
 Xiang, settlement minus greenspace: 0.0590 (−0.0120, 0.1268), p_direction
 0.954. Sun, settlement minus non-built: −0.0023 (−0.0056, −0.0000),
-p_direction 1.00. The two library-level intervals include zero, marked by the
-shaded band; Sun's excludes it, and is the subject of Figure S1. The three
-effects differ by about two orders of magnitude, so on the shared linear axis
-Sun's interval is narrow enough to read from its printed value rather than
-its width, which the panel says. (b) The seven quality gates against the two
+p_direction 1.00. Guillebaud, settlement minus non-built: 0.0439 (0.0265,
+0.0608), p_direction 1.00. The two library-level intervals include zero,
+marked by the shaded band; the two stratum deposits exclude it, in opposite
+directions, and each is undone by its own restriction — Sun's by dropping
+one pathogen, Guillebaud's by keeping only the genus present at both poles.
+The effects differ by about two orders of magnitude, so on the shared linear
+axis Sun's interval is narrow enough to read from its printed value rather
+than its width, which the panel says. (b) The seven quality gates against the two
 deposits that face them. Each failing cell carries the value it reached and
 the bound it had to clear: He misses G5 by one point (29% against a 30%
 floor), Xiang misses G4 by half (7 libraries against 15). One red cell stops
@@ -1043,8 +1102,8 @@ the primary model, so the estimates in (a) exist only under
 through the gates at all, which the footnote states. (c) Libraries by habitat
 level against the target estimand: He holds agricultural (175) and wild (31),
 Xiang settlement (30) and greenspace (7). No deposit holds both arms of
-settlement versus wild. Sun is named as absent from this panel, having strata
-rather than libraries. (d) Cells surviving each harmonization step. He goes
+settlement versus wild. Sun and Guillebaud are named as absent from this
+panel, having strata rather than libraries. (d) Cells surviving each harmonization step. He goes
 from 24,378 source cells across 239 libraries to 20,188 assessable cells
 across 206; Xiang from 2,380 across 68 to 1,575 across 45, and to 703 across
 37 at lineage resolution. Habitat labelling is the lossy step in both.
@@ -1087,8 +1146,8 @@ nothing. He: M0 −922.12, M1 −886.82, M2 −886.46, M3 −794.59; site alone 
 −182.10, a difference of 2.35 against dse 2.20 — not distinguishable.
 
 **Figure 4 — What could explain it away?**
-(a) Every prior variant and restriction that could be fitted, in all three
-deposits: 17 rows over 3 deposits, grouped and coloured by deposit
+(a) Every prior variant and restriction that could be fitted, in all four
+deposits: 23 rows over 4 deposits, grouped and coloured by deposit
 and separated by a rule. Each deposit is drawn against its own habitat poles,
 so rows are comparable within a colour and not across one. Among the
 library-level deposits all rows cross zero except Xiang's wide-prior variant
@@ -1096,7 +1155,13 @@ library-level deposits all rows cross zero except Xiang's wide-prior variant
 data. Four of Sun's five rows sit left of zero and all four exclude it; the
 exception is the one that drops hantavirus, which crosses zero from the other
 side (+0.000162, −0.000843 to +0.001233). That single row is why Sun's
-exclusion is attributed to one pathogen rather than to habitat. (b) Overlap-only, the
+exclusion is attributed to one pathogen rather than to habitat. Guillebaud's
+six rows show the same shape more starkly: five of them sit right of zero and
+exclude it, and the sixth — the contrast restricted to arenavirus, the one
+genus detected at both poles — is −0.0036 (−0.0321, +0.0231) and crosses it.
+Hantavirus and HEV-C appear in that deposit's settlement arm and in no other,
+so they can contribute only a between-genus difference to a habitat
+contrast. (b) Overlap-only, the
 restriction that answers Figure 2b: He 0.0065 (−0.0087, 0.0202) over 4,851
 cells; Xiang 0.0583 (−0.0098, 0.1248) over 684 cells. Restricting to shared
 host species moves neither estimate materially. (c) Depth-matched: He 0.0057
@@ -1107,10 +1172,13 @@ so the rows above are not read as covering it.
 
 **Figure 5 — Is the model itself trustworthy?**
 (a) Convergence at the configured settings, every model of every deposit:
-7 fits, grouped by deposit. He M0, M1 and M3 pass; He M2 fails on R̂
+8 fits, grouped by deposit. He M0, M1 and M3 pass; He M2 fails on R̂
 1.0122 against the 1.01 threshold despite clearing ESS, and is drawn in the
-failure colour. Xiang M0 and M3 pass, and Sun's single stratum model passes
-at R̂ 1.0000. Bar colour is pass or fail; the label colour is the deposit. (b) Held-out calibration
+failure colour. Xiang M0 and M3 pass, Sun's single stratum model passes
+at R̂ 1.0000, and Guillebaud's passes at R̂ 1.0000 with bulk and tail ESS
+above 3,000 — but only after refitting at 4,000 draws and target_accept 0.97.
+At the Shandong settings it returned R̂ 1.02 and a tail ESS of 69 and failed
+these gates, which is recorded in `scripts/analyze_cambodia.py`. Bar colour is pass or fail; the label colour is the deposit. (b) Held-out calibration
 across five site-held-out folds for He, in ten bins: predicted
 0.0022–0.0888 against observed 0.0030–0.0921. (c) Posterior predictive check — the weakest claim in
 the set, since it reproduces data the model was fitted to. (d) The Xiang
@@ -1178,7 +1246,7 @@ Every figure is accompanied by the source tables it was drawn from,
 under `results/report/tables/`, and every reported quantity is
 checked against those tables programmatically rather than transcribed.
 
-The three analysed deposits are public. **He et al. [8]**: supplementary
+The four analysed deposits are public. **He et al. [8]**: supplementary
 tables mmc1 and mmc2, with SRA RunInfo for PRJNA793740 and PRJNA795267
 supplying the per-library depth the published RPM values do not carry.
 **Xiang et al. [9]**: `OTUtable.xlsx` from the Figshare deposit, with the
@@ -1186,10 +1254,15 @@ supplying the per-library depth the published RPM values do not carry.
 `config/screening_candidates.yaml`. **Sun et al. [13]**: Table 1 of the
 published article, transcribed by `scripts/transcribe_shandong_table1.py`,
 whose per-habitat cells reproduce every total the paper prints; a test
-enforces that agreement.
+enforces that agreement. **Guillebaud et al. [15]**: Table 1, transcribed by
+`scripts/transcribe_cambodia_table1.py` and fitted by
+`scripts/analyze_cambodia.py`, which also writes that deposit's six
+sensitivity variants. Its transcription is checked against the published
+Overall column and against four numbers the abstract states independently;
+a test enforces those too.
 
 The registry of all twenty candidate datasets screened, including the
-seventeen that did not reach a model and the recorded reason for each, is in
+sixteen that did not reach a model and the recorded reason for each, is in
 `config/screening_candidates.yaml`.
 
 ---
@@ -1251,3 +1324,12 @@ seventeen that did not reach a model and the recorded reason for each, is in
     of the global RNA virome in urban and peri-urban environments. *Nature
     Communications* 17(1):6397. doi:10.1038/s41467-026-73605-z. Preprint 2025,
     doi:10.21203/rs.3.rs-6735172/v1
+
+15. Guillebaud J, Nouhin J, Hul V, Hoem T, Yanneth N, Sim S, Khun L, Phalla
+    Y, Ken S, Pum C, Lim R, Meng C, Chhel K, Nuon S, et al. (2026). Burden of
+    rodent-borne viruses in rodents and zoonotic risk in humans in Cambodia:
+    a descriptive and observational study. *Microbiology Spectrum*.
+    doi:10.1128/spectrum.01394-25. Preprint 2025,
+    doi:10.1101/2025.02.09.25321973. Table 1 was read from the preprint full
+    text (PMC11844583); Europe PMC returns HTTP 500 for the published record
+    (PMC12772294), and the two carry the same table.
