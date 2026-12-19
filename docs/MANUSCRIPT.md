@@ -128,6 +128,70 @@ in code paths, so every quantity below is reproducible from the repository:
 `config/model_comparisons.yaml`. `docs/STATISTICAL_METHODS.md` carries the
 full specification; this section carries enough of it to check the result.
 
+### Candidate screening, and the registry that records it
+
+Datasets were sought that publish a within-study contrast between a
+settlement-associated and a wild or forest sampling pole, with library-level
+resolution. Candidates were assembled by hand from viral-metagenomic surveys
+of wild mammals carrying a habitat or land-use variable, from the reference
+lists of those studies, and from the public deposits they cite. Every
+candidate is recorded in `config/screening_candidates.yaml` with its
+citation, DOI, stated habitat axis, the two arms, the artifacts actually
+retrieved and a status.
+
+We state plainly what is and is not reproducible here. The **screening** is:
+`sieve scan` retrieves each reachable artifact into its own directory,
+assesses it against the criterion below and writes a report, so re-running it
+reproduces the survey rather than relying on anyone's memory of what was
+checked. The **search** is not. It was not conducted as a registered
+systematic review with a recorded query, database set and date, and we make
+no completeness claim: a deposit meeting the criterion may exist that we did
+not find. What the registry supports is the weaker and still useful claim
+that of the candidates we did assess, these are the verdicts and these are
+the reasons.
+
+Each candidate was assessed against one decisive criterion, which we call
+**Constraint 2**: does the deposit distinguish *detected*, *tested and
+absent*, and *never tested*? A deposit that publishes only detections cannot
+support a detection probability, because every absent cell is simultaneously
+consistent with a true negative and an unscreened one, and no amount of
+modelling recovers which. Three further conditions follow it: library-level
+habitat assignment rather than a study-level label, a host identification
+that supports the overlap condition in gate G5, and sequencing depth
+recoverable per library.
+
+Of twenty candidates, five were verified suitable, one suitable after a
+documented repair, six verified unsuitable, four could be assessed from the
+literature alone, two were blocked by an inaccessible deposit, one published
+no usable artifact, and one was reachable but not pursued. Three reached a
+fitted model. The registry records the reason in each case, so the claim that
+public data cannot answer this question is auditable rather than asserted.
+
+### Harmonization to a canonical schema
+
+Each deposit is read by its own builder and written into five tables with
+fixed column names and types: `sites`, `hosts`, `libraries`, `viruses` and
+`detections`, with optional `ecology` and `crosswalk`. Downstream stages read
+only this schema, so a deposit-specific quirk cannot reach the model without
+passing through a named, tested transformation. The schema is printed by
+`sieve schema` and enforced on write.
+
+Two builders required decisions worth naming. **Xiang et al. [9]** publish an
+OTU table whose library identifiers do not match the manuscript's stated
+count; the twelve-library reconstruction is documented and justified under
+`repair:` in `config/screening_candidates.yaml`, and the deposit is marked
+suitable only after it. **Sun et al. [13]** publish no machine-readable
+deposit at all, so Table 1 of the article is transcribed by
+`scripts/transcribe_shandong_table1.py`; a test requires the transcribed
+per-habitat cells to reproduce every total the published table prints, which
+is the only check available when the source is a table in a PDF.
+
+Host species strings are resolved against a controlled vocabulary. A library
+from a documented multi-species pool resolves to `mixed` and an unresolved
+string to `unknown`; neither ever contributes a species to a host count, so a
+lineage seen only in pools reports zero hosts rather than an invented
+breadth.
+
 ### Observation unit and the three-state response
 
 The unit is a **sequencing library $l$ × viral lineage unit $v$** cell. A
@@ -152,6 +216,29 @@ where sequencing effort was lowest.
 This is the whole reason the project exists. A matrix of detections alone
 cannot support a detection *probability*, because every unobserved cell is
 simultaneously consistent with a true negative and an unscreened one.
+
+### Effective sequencing depth and detection validity
+
+Detection probability depends on how hard a library was looked at, so depth
+enters the model as a covariate with a free coefficient rather than as an
+offset, which would assert a proportionality the data do not establish.
+Effective depth $D_l$ is the non-host, non-rRNA read count for library $l$.
+
+Where a deposit publishes depth directly it is used as published. **He et al.
+[8]** publish RPM values rather than counts, so per-library depth is taken
+from the SRA RunInfo tables for BioProjects PRJNA793740 and PRJNA795267 and
+joined on run accession; the builder refuses to proceed when the RunInfo
+files are absent, naming the two commands that fetch them, rather than
+substituting a nominal depth. Libraries below the floor $D_l \ge 10^6$ are
+not downweighted but moved to `unassessable`, because below it a negative
+carries almost no information and modelling it as a zero would import that
+non-information as evidence of absence.
+
+The screened panel — which lineages a given library was actually tested for —
+is the second half of detection validity, and the part deposits most often
+omit. Where it is published, a cell outside it is `unassessable`. Where a
+deposit publishes detections without the panel, the deposit fails gate G3 and
+no model is fitted.
 
 ### Likelihood
 
@@ -366,6 +453,94 @@ screened for a lineage.** The two estimands have different denominators and
 only look alike written down; these rows are never pooled with the
 library-level likelihood.
 
+### Predictive checking and held-out validation
+
+Two checks are specified, both of which can fail. Posterior predictive checks
+compare the observed detection rate, its distribution across libraries and
+across lineages, against replicated datasets drawn from the fitted posterior.
+Held-out cross-validation leaves out whole sites, and where a deposit has too
+few sites, whole regions; grouping by site rather than by cell is the point,
+since cells within a site are not independent and a cell-wise fold would
+report a generalization the design does not support.
+
+The rule that makes the held-out score honest: when a site is held out, its
+varying intercept is **integrated over its estimated population
+distribution**, not estimated from the held-out observations. Estimating it
+from the data being predicted would leak the answer and overstate
+generalization. Scores reported are the log predictive density, the Brier
+score and the area under the ROC curve, each computed from posterior draws
+rather than from a point estimate.
+
+### Cross-host connectivity
+
+For host species $i$ and $j$ in habitat $u$, expected co-detection is
+
+$$C_{ij}^{(u)} = \sum_{v \in \mathcal{V}} p_{iv}^{(u)} p_{jv}^{(u)}$$
+
+with the probabilities predicted for one common hypothetical sampling design
+— the same tissue, depth, pool size and collection time, at a new site and a
+new sequencing batch — so that a difference between species is not a
+difference in how they were sampled. Uncertainty is propagated by computing
+$C_{ij}^{(u)}$ on each posterior draw, and a permutation null is obtained by
+shuffling host labels within habitat.
+
+This quantity is the expected number of lineages that two hypothetical
+libraries, one from each species, would both be positive for under the fitted
+model. **It is not a transmission rate, a contact rate, or evidence of
+host-to-host spillover.** Two species can share expected detections because
+they share an environment, a diet, a sequencing batch, or a common viral
+family. Every artifact this stage writes carries that statement.
+
+### The evolutionary subworkflow, and why it produced nothing
+
+The specification includes an evolutionary arm, and reporting it accurately
+means reporting that it did not run.
+
+Its design is as follows. Lineages with at least eight sequences of at least
+300 nt in a focal family are carried into phylogenetics; sequences are
+aligned with MAFFT, codon-aware where coding, and an alignment retaining
+fewer than 300 well-covered columns is excluded. Recombination is screened
+with GARD, because a single-tree selection test is invalid under
+recombination. Trees are inferred with IQ-TREE 2 under ModelFinder Plus with
+1,000 ultrafast bootstrap replicates. A lineage then passes a selection
+eligibility gate requiring at least 10 sequences, at least 100 codons, mean
+uncorrected pairwise divergence between 0.01 and 0.60 — below it there is too
+little signal, above it the alignment is likely saturated — and no detected
+recombination. Selection is tested with FEL (pervasive site-wise), MEME
+(episodic site-wise) and BUSTED (gene-wide episodic), with Holm correction at
+$p = 0.05$; aBSREL is specified but disabled.
+
+Before any of those tests runs, a prespecified feasibility audit is
+evaluated and written to disk. **Path A** requires at least eight lineages
+that clear the eligibility gate *and* are detected in at least two resolved
+host species each; a cross-host evolutionary comparison is undefined for a
+single host. Anything less is **Path B**, and the configured response to Path
+B is `withhold_selection`: no selection numbers are produced at all, rather
+than numbers carrying a caveat. The audit is evaluated from counts, before
+any selection result exists, so that the decision about what this run is
+entitled to report cannot be made after seeing what the tests returned.
+
+None of this executed on any deposit analysed here. No deposit in the
+registry publishes viral sequences alongside the library-level habitat and
+host assignment the rest of the design requires, so the subworkflow's
+entry condition was never met and its recorded status is `not_run` with the
+reason "no viral sequence file was supplied". **No selection inference is
+reported in this paper, and none should be read into it.** We describe the
+subworkflow because an unexercised arm of a pre-specified design is a
+limitation that belongs in Methods rather than a feature that belongs in a
+figure, and because the condition it failed is the same Constraint 2 that
+governs everything else here: the sequences and the screening frame are
+deposited separately, by different conventions, and joining them is not
+possible from what is public.
+
+Its control flow is nonetheless tested end to end against a harness standing
+in for MAFFT, IQ-TREE and HyPhy, which is how we know that a missing tool is
+recorded rather than worked around, that an excluded lineage yields no
+selection rows, and that Path B withholds every number even when lineages
+clear the gate. Those tests exercise the pipeline, not the inference; they
+are not evidence that any selection result would be correct, only that no
+selection result can appear without the audit having licensed it.
+
 ### Synthetic deposits, and what they are and are not for
 
 The finding below is that no deposit supports the target contrast. That raises
@@ -412,6 +587,33 @@ its own generator would refute itself. Synthetic artifacts are written only
 under `results/simulation/`, every row carries a `synthetic` flag, identifiers
 are prefixed so they cannot be mistaken for real ones, and a test fails if a
 synthetic column ever appears beside a real deposit's results.
+
+### Reproducibility, and what each run records
+
+Every stage writes a run record naming its inputs, the configuration it
+resolved, the software versions, the random seed, the wall time, and every
+warning it raised. A stage that cannot do its work writes a record with a
+status of `not_run` and a stated reason rather than omitting its outputs
+silently; the evolutionary subworkflow's record is the example in this paper.
+Analyses that would require an absent external tool are excluded and recorded
+as excluded, never approximated by a substitute method.
+
+Figures are drawn from tables written beside them, and every quantity stated
+in this manuscript is checked against those tables programmatically rather
+than transcribed by hand. That check is what caught the one stale number in
+this paper's own history: a longer simulation run completed after a shorter
+one's figure had been written into the text, and the two disagreed. The
+design-analysis driver now refuses to replace a run made with a different
+replicate count unless told to.
+
+The pipeline is a Python package with a single command-line entry point whose
+stages are `simulate`, `acquire`, `harmonize`, `qc`, `matrix`, `bayesian`,
+`connectivity`, `evolution`, `validate`, `design` and `report`; each is
+runnable alone and each writes its own record. Standard output carries JSON
+only and progress goes to standard error, so a stage can be composed into a
+workflow without parsing prose. The test suite covers the gates, the
+three-state construction, each deposit builder, the contrast guard, the
+estimand, the simulation and the evolutionary control flow.
 
 ## Results
 
