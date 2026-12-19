@@ -1016,22 +1016,38 @@ better models, and the gap is measurable today.
 
 ## Figures
 
+The figures are one set covering all three deposits, not one set per deposit.
+Every panel that a deposit has a value for shows it, and a panel a deposit
+cannot populate names that deposit rather than dropping it silently: Sun's is
+a table of habitat strata, so it has no library-level sampling structure, no
+model ladder and no held-out folds, and it appears in the panels built on the
+contrast and its sensitivity. Counts in the figures are computed from the
+artifacts rather than written into the captions, so a figure cannot assert
+"neither deposit" while showing three.
+
 **Figure 1 — The result.**
-(a) Standardized habitat contrasts for both deposits against zero. He,
+(a) Standardized habitat contrasts for all three deposits against zero. He,
 agricultural minus wild: 0.0045 (95% HDI −0.0082, 0.0157), p_direction 0.782.
 Xiang, settlement minus greenspace: 0.0590 (−0.0120, 0.1268), p_direction
-0.954. Both intervals include zero, marked by the shaded band. (b) The seven
-quality gates against each deposit. Each failing cell carries the value it
-reached and the bound it had to clear: He misses G5 by one point (29% against
-a 30% floor), Xiang misses G4 by half (7 libraries against 15). One red cell
-stops the primary model, so the estimates in (a) exist only under
-`--despite-gates`. (c) Libraries by habitat level in each deposit against the
-target estimand: He holds agricultural (175) and wild (31), Xiang settlement
-(30) and greenspace (7). No deposit holds both arms of settlement versus
-wild. (d) Cells surviving each harmonization step. He goes from 24,378 source
-cells across 239 libraries to 20,188 assessable cells across 206; Xiang from
-2,380 across 68 to 1,575 across 45, and to 703 across 37 at lineage
-resolution. Habitat labelling is the lossy step in both.
+0.954. Sun, settlement minus non-built: −0.0023 (−0.0056, −0.0000),
+p_direction 1.00. The two library-level intervals include zero, marked by the
+shaded band; Sun's excludes it, and is the subject of Figure S1. The three
+effects differ by about two orders of magnitude, so on the shared linear axis
+Sun's interval is narrow enough to read from its printed value rather than
+its width, which the panel says. (b) The seven quality gates against the two
+deposits that face them. Each failing cell carries the value it reached and
+the bound it had to clear: He misses G5 by one point (29% against a 30%
+floor), Xiang misses G4 by half (7 libraries against 15). One red cell stops
+the primary model, so the estimates in (a) exist only under
+`--despite-gates`. Sun's deposit is a published table and does not pass
+through the gates at all, which the footnote states. (c) Libraries by habitat
+level against the target estimand: He holds agricultural (175) and wild (31),
+Xiang settlement (30) and greenspace (7). No deposit holds both arms of
+settlement versus wild. Sun is named as absent from this panel, having strata
+rather than libraries. (d) Cells surviving each harmonization step. He goes
+from 24,378 source cells across 239 libraries to 20,188 assessable cells
+across 206; Xiang from 2,380 across 68 to 1,575 across 45, and to 703 across
+37 at lineage resolution. Habitat labelling is the lossy step in both.
 
 **Figure 2 — Is the comparison admissible?**
 (a) Libraries per habitat level with the unclassified fraction kept visible —
@@ -1059,9 +1075,16 @@ alone buys 0.4 ELPD, habitat plus host-by-family buys 91.9. Xiang: M0
 distinguishable.
 
 **Figure 4 — What could explain it away?**
-(a) Every prior variant and restriction that could be fitted. All rows cross
-zero except Xiang's wide-prior variant (0.0840, 0.0041–0.1629), which is a
-statement about the prior rather than the data. (b) Overlap-only, the
+(a) Every prior variant and restriction that could be fitted, in all three
+deposits: 17 rows over 3 deposits, grouped and coloured by deposit
+and separated by a rule. Each deposit is drawn against its own habitat poles,
+so rows are comparable within a colour and not across one. Among the
+library-level deposits all rows cross zero except Xiang's wide-prior variant
+(0.0840, 0.0041–0.1629), which is a statement about the prior rather than the
+data. Four of Sun's five rows sit left of zero and all four exclude it; the
+exception is the one that drops hantavirus, which crosses zero from the other
+side (+0.000162, −0.000843 to +0.001233). That single row is why Sun's
+exclusion is attributed to one pathogen rather than to habitat. (b) Overlap-only, the
 restriction that answers Figure 2b: He 0.0065 (−0.0087, 0.0202) over 4,851
 cells; Xiang 0.0583 (−0.0098, 0.1248) over 684 cells. Restricting to shared
 host species moves neither estimate materially. (c) Depth-matched: He 0.0057
@@ -1071,9 +1094,11 @@ since all 239 He and all 68 Xiang libraries are pools. Shown in its own panel
 so the rows above are not read as covering it.
 
 **Figure 5 — Is the model itself trustworthy?**
-(a) Convergence at the configured settings. He M0, M1 and M3 pass; He M2
-fails on R̂ 1.0122 against the 1.01 threshold despite clearing ESS, and is
-drawn in the failure colour. Xiang M0 and M3 pass. (b) Held-out calibration
+(a) Convergence at the configured settings, every model of every deposit:
+7 fits, grouped by deposit. He M0, M1 and M3 pass; He M2 fails on R̂
+1.0122 against the 1.01 threshold despite clearing ESS, and is drawn in the
+failure colour. Xiang M0 and M3 pass, and Sun's single stratum model passes
+at R̂ 1.0000. Bar colour is pass or fail; the label colour is the deposit. (b) Held-out calibration
 across five site-held-out folds for He, in ten bins: predicted
 0.0022–0.0888 against observed 0.0030–0.0921. (c) Posterior predictive check — the weakest claim in
 the set, since it reproduces data the model was fitted to. (d) The Xiang
@@ -1116,9 +1141,20 @@ panel.
 
 All analysis code, gate thresholds, contrast declarations, priors and run
 records are in the project repository, https://github.com/aglucaci/Sieve,
-released under the MIT licence.
+released under the MIT licence. The figure set is built in one pass over
+every deposit,
+
+```
+sieve report --results-dir results/he2022_game_animals \
+  --compare results/wuhan_shenzhen_megacities \
+  --compare results/shandong_vector_surveillance \
+  --out-dir results/report
+```
+
+and written to `results/report/`. `--compare` may be repeated once per
+deposit; each panel draws every deposit that has a value for it.
 Every figure is accompanied by the source tables it was drawn from,
-under `results/<deposit>/report/tables/`, and every reported quantity is
+under `results/report/tables/`, and every reported quantity is
 checked against those tables programmatically rather than transcribed.
 
 The three analysed deposits are public. **He et al. [8]**: supplementary

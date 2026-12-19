@@ -206,3 +206,60 @@ class ArtifactStore:
         present = {k: v for k, v in requirements.items() if v}
         absent = sorted(k for k, v in requirements.items() if not v)
         return {"available": sorted(present), "missing": absent, "complete": not absent}
+
+
+@dataclass
+class StratumStore(ArtifactStore):
+    """A deposit published as habitat strata rather than libraries.
+
+    Sun et al. is a printed table, not a sequencing archive, so it never goes
+    through the matrix and Bayesian stages and has no ``bayesian/`` tree. Its
+    contrast lives in ``analysis/`` in a shape of its own. Presenting it
+    through the same interface is what lets it stand beside the library-level
+    deposits in the figures instead of being exiled to a supplement: it is a
+    third answer to the paper's question, and the one arm the others lack.
+
+    Every accessor it does not override inherits the base class's behaviour of
+    returning ``None`` for an absent artifact, which is exactly right here --
+    a panel this deposit cannot populate should skip it, not fabricate it.
+    """
+
+    def contrast(self) -> pd.DataFrame | None:
+        doc = self.json("analysis", "contrast.json")
+        if not doc:
+            return None
+        return pd.DataFrame([{
+            "quantity": "standardized difference",
+            "mean": doc["difference_mean"],
+            "hdi_95_low": doc["hdi_95_low"],
+            "hdi_95_high": doc["hdi_95_high"],
+            "p_direction_positive": doc.get("p_direction", float("nan")),
+        }])
+
+    def contrast_levels(self) -> tuple[str, str]:
+        doc = self.json("analysis", "contrast.json") or {}
+        pair = doc.get("contrast") or {}
+        exposed, reference = pair.get("exposed"), pair.get("reference")
+        if exposed and reference:
+            return str(exposed), str(reference)
+        return super().contrast_levels()
+
+    def contrast_draws(self) -> pd.DataFrame | None:
+        return self.table("analysis", "contrast_draws")
+
+    def sensitivity(self) -> pd.DataFrame | None:
+        """Renamed to the column names the library-level sensitivity uses."""
+        table = self.table("analysis", "sensitivity")
+        if table is None or not len(table):
+            return None
+        out = table.rename(columns={"difference": "mean_difference",
+                                    "low": "hdi_low", "high": "hdi_high"})
+        out["dimension"] = "stratum"
+        out["status"] = out.get("converged", True).map(
+            lambda ok: "ok" if ok else "not_estimable")
+        return out
+
+    def convergence(self, model: str) -> dict[str, Any] | None:
+        doc = self.json("analysis", "contrast.json") or {}
+        conv = doc.get("convergence")
+        return dict(conv) if isinstance(conv, dict) else None

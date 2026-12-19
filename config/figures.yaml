@@ -19,6 +19,15 @@ style:
     neutral:    "#4A4A4A"
     light:      "#C9C9C9"
     accent:     "#3B6EA5"
+    # One colour per deposit, in the order the deposits are given. Panels
+    # drew the first deposit in `settlement` and every other one in `wild`,
+    # so a third deposit was indistinguishable from the second.
+    deposits:
+      - "#B4503C"
+      - "#2F6B5E"
+      - "#C89A2B"
+      - "#3B6EA5"
+      - "#7A5CA8"
   synthetic_watermark: "SYNTHETIC DATA — NOT A SCIENTIFIC RESULT"
 
 figures:

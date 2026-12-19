@@ -9,7 +9,7 @@ watermarked across every panel.
 from __future__ import annotations
 
 import textwrap
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -244,6 +244,36 @@ def _dataset_label(store: ArtifactStore) -> str:
     return DISPLAY_NAMES.get(key, key.replace("_", " "))
 
 
+
+def _deposit_colour(palette: dict[str, Any], i: int) -> str:
+    """The colour of the i-th deposit.
+
+    Panels used ``settlement`` for the first deposit and ``wild`` for every
+    other one, which made the second and third indistinguishable as soon as
+    the figures stopped being a two-deposit comparison.
+    """
+    cycle = palette.get("deposits") or [palette.get("settlement", "#B4503C"),
+                                        palette.get("wild", "#2F6B5E")]
+    return str(cycle[i % len(cycle)])
+
+
+def _as_stores(compare: Sequence[ArtifactStore] | ArtifactStore | None
+               ) -> list[ArtifactStore]:
+    """Accept one store, several, or none; callers used to pass a single one."""
+    if compare is None:
+        return []
+    if isinstance(compare, ArtifactStore):
+        return [compare]
+    return [s for s in compare if s is not None]
+
+
+def _all_stores(store: ArtifactStore,
+                compare: Sequence[ArtifactStore] | ArtifactStore | None
+                ) -> list[ArtifactStore]:
+    """The primary deposit first, then the others, in the order given."""
+    return [store, *_as_stores(compare)]
+
+
 def _overall_contrast(store: ArtifactStore) -> dict[str, Any] | None:
     table = store.contrast()
     if table is None or not len(table):
@@ -260,14 +290,14 @@ def _overall_contrast(store: ArtifactStore) -> dict[str, Any] | None:
 
 
 def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
-            compare: ArtifactStore | None = None) -> dict[str, Any]:
+            compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     """The finding, stated before the evidence for it.
 
     Both deposits appear in every panel where both have a value: a one-column
     version of this figure would read as a one-deposit study rather than as
     the comparison this project is.
     """
-    stores = [s for s in (store, compare) if s is not None]
+    stores = _all_stores(store, compare)
     results = [r for r in (_overall_contrast(s) for s in stores) if r]
     if not results:
         fig = _new_figure(style)
@@ -303,14 +333,28 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                     xytext=(0, 6), textcoords="offset points",
                     color=colour, annotation_clip=False)
     ax.set_yticks(y)
-    ax.set_yticklabels([f"{r['dataset']}\n{r['exposed']} vs {r['reference']}"
-                        for r in results], fontsize=5.5)
+    ax.set_yticklabels(
+        [f"{r['dataset']}\n{_pretty_variant(r['exposed'])} vs "
+         f"{_pretty_variant(r['reference'])}" for r in results], fontsize=5.5)
     ax.invert_yaxis()
     ax.set_xlabel("Difference in detection probability")
-    ax.set_title("Neither contrast excludes zero", fontsize=7)
+    n_cross = sum(1 for r in results if r["low"] <= 0 <= r["high"])
+    n_excl_a = len(results) - n_cross
+    ax.set_title(
+        "No contrast excludes zero" if not n_excl_a
+        else f"{n_excl_a} of {len(results)} contrasts "
+             f"{'excludes' if n_excl_a == 1 else 'exclude'} zero",
+        fontsize=7)
+    widest = max((r["high"] - r["low"]) for r in results)
+    narrowest = min((r["high"] - r["low"]) for r in results)
+    scale_note = ""
+    if narrowest > 0 and widest / narrowest >= 10:
+        scale_note = ("\nOne shared linear axis: the narrowest interval here is "
+                      f"{widest / narrowest:.0f}x narrower than the\nwidest, so read "
+                      "the printed number, not the width, for the smallest.")
     _caption(ax, "Each line is the range of habitat differences the data support.\n"
                  "A line touching the dashed zero mark means 'no difference' is\n"
-                 "still among the values consistent with the data.")
+                 "still among the values consistent with the data." + scale_note)
     for i, r in enumerate(results):
         ax.annotate(f"{r['mean']:.4f}", (r["mean"], i), fontsize=5.5, ha="center",
                     va="top", xytext=(0, -7), textcoords="offset points",
@@ -379,7 +423,17 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             sources["Figure1b_margins"] = pd.DataFrame(margin_rows)
     else:
         ax.axis("off")
-    ax.set_title("Quality gates: neither deposit is admissible", fontsize=7)
+    n_gated = len(rows)
+    n_admissible = sum(1 for r in rows if "fail" not in r.values())
+    if not n_admissible:
+        count = "Neither" if n_gated == 2 else "No"
+        verb = "deposit is" if n_gated == 2 else "deposit passes"
+        title = f"Quality gates: {count} {verb} admissible" if n_gated == 2 \
+            else f"Quality gates: {count} {verb}"
+    else:
+        title = (f"Quality gates: {n_admissible} of {n_gated} "
+                 f"deposit{'s' if n_gated != 1 else ''} admissible")
+    ax.set_title(title, fontsize=7)
     _caption(ax, "Seven checks run before any model is fitted. A failing cell carries\n"
                  "the value it reached and the bound it had to clear \u2014 where a gate\n"
                  "fails on several counts, the one it misses by most. A near miss can\n"
@@ -389,34 +443,55 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     # (c) which arms each deposit actually holds, against the target estimand
     ax = fig.add_subplot(gs[1, 0])
     _panel_label(ax, "c")
+    # A deposit with no library-level matrix (one published as habitat strata)
+    # has nothing on a "libraries" axis. It used to get an empty dict here,
+    # which drew no bars but still claimed a legend entry.
     arms: dict[str, dict[str, int]] = {}
-    for s in stores:
+    arm_colour: dict[str, str] = {}
+    for i, s in enumerate(stores):
         meta = (s.matrix_metadata() or {}).get("summary") or {}
-        by_habitat = meta.get("libraries_by_habitat") or {}
-        arms[_dataset_label(s)] = {str(k): int(v) for k, v in by_habitat.items()}
+        by_habitat = {str(k): int(v) for k, v in
+                      (meta.get("libraries_by_habitat") or {}).items()}
+        if not by_habitat:
+            continue
+        label = _dataset_label(s)
+        arms[label] = by_habitat
+        arm_colour[label] = _deposit_colour(palette, i)
+    absent_from_c = [_dataset_label(s) for s in stores
+                     if _dataset_label(s) not in arms]
     levels = sorted({lv for d in arms.values() for lv in d})
     if levels:
         width = 0.8 / max(len(arms), 1)
         for i, (name, counts) in enumerate(arms.items()):
             ax.bar(np.arange(len(levels)) + i * width,
                    [counts.get(lv, 0) for lv in levels], width=width, label=name,
-                   color=(palette.get("settlement", "#B4503C") if i == 0
-                          else palette.get("wild", "#2F6B5E")))
+                   color=arm_colour[name])
         ax.set_xticks(np.arange(len(levels)) + width * (len(arms) - 1) / 2)
         ax.set_xticklabels(levels, fontsize=5.5, rotation=20, ha="right")
         ax.legend(frameon=False, fontsize=5)
-        ax.text(0.97, 0.97,
-                "Target estimand is settlement versus wild;\nno deposit holds both arms.",
-                transform=ax.transAxes, fontsize=5.5, color="#B4503C",
+        # Asserted in the text before; a deposit that did hold both poles
+        # would have gone unnoticed.
+        both = [n for n, c in arms.items()
+                if c.get("settlement", 0) > 0 and c.get("wild", 0) > 0]
+        note = ("Target estimand is settlement versus wild;\n"
+                + ("no deposit holds both arms." if not both
+                   else f"{len(both)} of {len(arms)} hold both arms."))
+        ax.text(0.97, 0.97, note, transform=ax.transAxes, fontsize=5.5,
+                color="#B4503C" if not both else "#2F6B5E",
                 va="top", ha="right")
         sources["Figure1c_arms"] = pd.DataFrame(arms).fillna(0).reset_index()
     else:
         ax.axis("off")
     ax.set_ylabel("Libraries")
     ax.set_title("Which arms exist where", fontsize=7)
-    _caption(ax, "The question asks about settlement against wild. One deposit has\n"
-                 "wild but no settlement, the other settlement but no wild, so each\n"
-                 "answers a nearby question instead of the one posed.")
+    arms_caption = ("The question asks about settlement against wild. Each deposit\n"
+                    "holds one pole and something near the other, so each answers a\n"
+                    "nearby question instead of the one posed.")
+    if absent_from_c:
+        arms_caption += ("\n" + ", ".join(absent_from_c)
+                         + (" is" if len(absent_from_c) == 1 else " are")
+                         + " not shown: published as strata, not libraries.")
+    _caption(ax, arms_caption)
 
     # (d) how little survives
     ax = fig.add_subplot(gs[1, 1])
@@ -432,8 +507,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             continue
         stages = [str(x) for x in w["stage"]]
         cells = list(w["cells"])
-        colour = (palette.get("settlement", "#B4503C") if i == 0
-                  else palette.get("wild", "#2F6B5E"))
+        colour = _deposit_colour(palette, i)
         ax.bar(np.arange(len(cells)) + i * width, cells, width=width,
                label=_dataset_label(s_), color=colour)
         kept = cells[-1] / cells[0] if cells and cells[0] else float("nan")
@@ -464,25 +538,47 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                  "label. Nothing dropped here is counted as a negative: an untested\n"
                  "library is missing, not a zero.")
 
-    crossing = sum(1 for r in results if r["low"] <= 0 <= r["high"])
-    # "neither" and "both" were hard-coded while the counts above them are not,
-    # so rendering a single deposit produced "1 of 1 deposits ... neither
-    # deposit". The wording follows the count now.
+    # Every count in this band is computed. Each was once a hard-coded word --
+    # "neither", "both" -- and each became false the moment a third deposit
+    # joined the figure.
     n = len(results)
-    every = "neither" if n == 2 else ("the" if n == 1 else "no")
-    subj = "deposit" if n == 1 else "deposits"
+    crossing = sum(1 for r in results if r["low"] <= 0 <= r["high"])
+    excluding = n - crossing
+    dep = "deposit" if n == 1 else "deposits"
+
+    first = (f"All {n} {dep} give a habitat difference whose 95% credible "
+             "interval contains zero"
+             if crossing == n else
+             f"{crossing} of {n} {dep} give a habitat difference whose 95% "
+             f"credible interval contains zero, and {excluding} "
+             f"{'does' if excluding == 1 else 'do'} not")
+    second = (f"{n_gated} of them face the quality gates that decide whether the "
+              "comparison is admissible at all, and "
+              + ("none passes" if not n_admissible
+                 else f"{n_admissible} passes") + "."
+              if n_gated else
+              "None of them reaches the quality gates that decide admissibility.")
+    both_arms = [r for r in results
+                 if {r["exposed"], r["reference"]} == {"settlement", "wild"}]
+    third = ("No deposit holds both arms of the settlement-versus-wild question."
+             if not both_arms else
+             f"{len(both_arms)} of {n} hold both arms of the "
+             "settlement-versus-wild question.")
+
     fig.suptitle("Figure 1 \u00b7 The result", fontsize=9, y=0.975)
-    _takeaway(fig, (
-        f"{crossing} of {n} {subj} give a habitat difference whose "
-        f"95% credible interval contains zero, and {every} {'deposit passes' if n <= 2 else 'deposits pass'} the "
-        "quality gates that decide whether the comparison is admissible at all. "
-        f"{every.capitalize()} {'holds' if n <= 2 else 'hold'} both arms of the "
-        "settlement-versus-wild question."))
-    fig.text(0.5, 0.012,
-             f"{'Both deposits are' if n == 2 else 'Every deposit shown is'} stopped "
-             "by a critical quality gate; the posteriors shown were fitted under "
-             "\u2010\u2010despite-gates and are not released estimates.",
-             ha="center", fontsize=5.5, style="italic", color="#555555")
+    _takeaway(fig, f"{first}. {second} {third}")
+    gated_note = ("Every gated deposit is stopped by a critical quality gate; "
+                  "the posteriors shown were fitted under \u2010\u2010despite-gates "
+                  "and are not released estimates.")
+    if n_gated < n:
+        ungated = n - n_gated
+        gated_note += (f" {ungated} deposit"
+                       + ("" if ungated == 1 else "s")
+                       + " published as strata "
+                       + ("does" if ungated == 1 else "do")
+                       + " not go through those gates.")
+    fig.text(0.5, 0.012, gated_note, ha="center", fontsize=5.5,
+             style="italic", color="#555555")
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
 
@@ -493,7 +589,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 
 # ---------------------------------------------------------------------------
 def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
-            compare: ArtifactStore | None = None) -> dict[str, Any]:
+            compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     sites = store.canonical("sites")
     libs = store.canonical("libraries")
     hosts = store.canonical("hosts")
@@ -675,7 +771,7 @@ def figure2(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 # Figure 2 — habitat inference
 # ---------------------------------------------------------------------------
 def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
-            compare: ArtifactStore | None = None) -> dict[str, Any]:
+            compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     contrast = store.contrast()
     draws = store.contrast_draws()
     by_family = store.contrast_by_family()
@@ -821,7 +917,7 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 # Figure 4 — what could explain it away
 # ---------------------------------------------------------------------------
 def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
-            compare: ArtifactStore | None = None) -> dict[str, Any]:
+            compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     """Each restriction removes one explanation; panel d names the ones that
     could not be run at all.
 
@@ -849,6 +945,25 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 
     ok_rows = sensitivity[sensitivity["status"] == "ok"].copy()
     absent = sensitivity[sensitivity["status"] != "ok"].copy()
+
+    # Panel a used only the primary deposit, so a reader comparing robustness
+    # across deposits had to hold three figures side by side. Every deposit
+    # with a sensitivity table now appears, tagged with its own name.
+    all_stores = _all_stores(store, compare)
+    pooled: list[pd.DataFrame] = []
+    for i, s in enumerate(all_stores):
+        table = s.sensitivity()
+        if table is None or not len(table):
+            continue
+        part = table[table["status"] == "ok"].copy()
+        if not len(part):
+            continue
+        part["dataset"] = _dataset_label(s)
+        part["colour"] = _deposit_colour(palette, i)
+        pooled.append(part)
+    pooled_rows = (pd.concat(pooled, ignore_index=True) if pooled
+                   else ok_rows.assign(dataset=_dataset_label(store),
+                                       colour=accent))
 
     def _against_baseline(ax, variant: str, title: str, table_key: str) -> None:
         """One restriction beside the unrestricted estimate."""
@@ -884,22 +999,41 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     # (a) everything, against zero
     ax = fig.add_subplot(gs[0, 0])
     _panel_label(ax, "a")
-    if len(ok_rows):
-        y = np.arange(len(ok_rows))
-        ax.errorbar(ok_rows["mean_difference"], y,
-                    xerr=[ok_rows["mean_difference"] - ok_rows["hdi_low"],
-                          ok_rows["hdi_high"] - ok_rows["mean_difference"]],
-                    fmt="s", markersize=3, linewidth=0.9, color=accent)
+    if len(pooled_rows):
+        y = np.arange(len(pooled_rows))
+        for i, (_, r) in enumerate(pooled_rows.iterrows()):
+            ax.errorbar([r["mean_difference"]], [i],
+                        xerr=[[r["mean_difference"] - r["hdi_low"]],
+                              [r["hdi_high"] - r["mean_difference"]]],
+                        fmt="s", markersize=3, linewidth=0.9, color=r["colour"])
         ax.axvline(0.0, color="#999999", linewidth=0.7, linestyle="--")
         ax.set_yticks(y)
-        ax.set_yticklabels([f"{str(d)[:5]} \u00b7 {_pretty_variant(v)}" for d, v
-                            in zip(ok_rows["dimension"], ok_rows["variant"])], fontsize=5.8)
+        # The separator cannot sit inside the f-string on this Python.
+        sep = " \u00b7 "
+        ax.set_yticklabels(
+            [str(d).split(sep)[0] + sep + _pretty_variant(v)
+             for d, v in zip(pooled_rows["dataset"], pooled_rows["variant"])],
+            fontsize=4.8)
+        for label, colour in zip(ax.get_yticklabels(), pooled_rows["colour"]):
+            label.set_color(colour)
+        # A rule between deposits, so the groups read as groups.
+        changes = [i for i in range(1, len(pooled_rows))
+                   if pooled_rows["dataset"].iloc[i] != pooled_rows["dataset"].iloc[i - 1]]
+        for i in changes:
+            ax.axhline(i - 0.5, color="#DDDDDD", linewidth=0.6)
         ax.invert_yaxis()
+        sources["Figure4a_sensitivity"] = pooled_rows.drop(columns=["colour"])
     else:
         ax.axis("off")
-    ax.set_xlabel(f"{exposed.capitalize()} \u2212 {reference}")
-    ax.set_title("Every variant that could be fitted", fontsize=7)
-    _caption(ax, "Each row changes one assumption: how sceptical the prior is, or which rows\nthe model may use. Rows that stay close to one another mean the answer does\nnot hinge on that assumption.")
+    ax.set_xlabel("Exposed \u2212 reference, in detection probability")
+    n_dep_a = pooled_rows["dataset"].nunique() if len(pooled_rows) else 0
+    ax.set_title(f"Every variant that could be fitted, {n_dep_a} deposits"
+                 if n_dep_a > 1 else "Every variant that could be fitted",
+                 fontsize=7)
+    _caption(ax, "Each row changes one assumption: how sceptical the prior is, or\n"
+                 "which rows the model may use. Rows that stay close to one another\n"
+                 "mean the answer does not hinge on that assumption. Each deposit is\n"
+                 "against its own poles, so compare within a colour, not across.")
 
     # (b) and (c): the two restrictions that matter most
     ax = fig.add_subplot(gs[0, 1])
@@ -958,7 +1092,7 @@ def figure4(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 # Figure 3 — connectivity
 # ---------------------------------------------------------------------------
 def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
-            compare: ArtifactStore | None = None) -> dict[str, Any]:
+            compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     conn = store.connectivity()
     meta = store.connectivity_metadata()
     perm = store.connectivity_permutation()
@@ -1097,7 +1231,7 @@ def figure6(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 # Figure 4 — evolution
 # ---------------------------------------------------------------------------
 def figure7(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
-            compare: ArtifactStore | None = None) -> dict[str, Any]:
+            compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     selection = store.selection_results()
     lineages = store.lineage_results()
     status = store.evolution_status()
@@ -1210,7 +1344,7 @@ def figure7(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
 # Figure 5 — validation
 # ---------------------------------------------------------------------------
 def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
-            compare: ArtifactStore | None = None) -> dict[str, Any]:
+            compare: Sequence[ArtifactStore] = ()) -> dict[str, Any]:
     comparison = store.model_comparison()
     folds = store.cv_folds()
     calibration = store.calibration("site_id")
@@ -1235,16 +1369,28 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
     # belongs here is whether these posteriors may be read at all.
     ax = fig.add_subplot(gs[0, 0])
     _panel_label(ax, "a")
+    # Every deposit's models, not just the primary one's. Whether a posterior
+    # may be read at all is a question about the study, and one deposit's
+    # models passing says nothing about another's.
     rows = []
-    for model_name in comparison["model"].astype(str):
-        conv = store.convergence(model_name)
-        if not conv:
-            continue
-        m = conv.get("metrics", {})
-        rows.append({"model": model_name, "passed": bool(conv.get("passed")),
-                     "max_rhat": float(m.get("max_rhat", float("nan"))),
-                     "min_ess_bulk": float(m.get("min_ess_bulk", float("nan"))),
-                     "min_ess_tail": float(m.get("min_ess_tail", float("nan")))})
+    for i, s in enumerate(_all_stores(store, compare)):
+        s_comparison = s.model_comparison()
+        names = (list(s_comparison["model"].astype(str))
+                 if s_comparison is not None and len(s_comparison) else ["M3"])
+        for model_name in names:
+            conv = s.convergence(model_name)
+            if not conv:
+                continue
+            m = conv.get("metrics", conv)
+            ess = m.get("min_ess_bulk")
+            if ess is None:
+                continue
+            rows.append({"dataset": _dataset_label(s), "model": model_name,
+                         "passed": bool(conv.get("passes", conv.get("passed"))),
+                         "max_rhat": float(m.get("max_rhat", float("nan"))),
+                         "min_ess_bulk": float(ess),
+                         "min_ess_tail": float(m.get("min_ess_tail", float("nan"))),
+                         "deposit_colour": _deposit_colour(palette, i)})
     if rows:
         conv_frame = pd.DataFrame(rows)
         y = np.arange(len(conv_frame))
@@ -1254,12 +1400,21 @@ def figure5(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.barh(y, conv_frame["min_ess_bulk"], color=colours, height=0.55)
         ax.axvline(400, color="#999999", linewidth=0.8, linestyle="--")
         ax.set_yticks(y)
-        ax.set_yticklabels([f"{m}  R\u0302 {r:.4f}" for m, r
-                            in zip(conv_frame["model"], conv_frame["max_rhat"])],
-                           fontsize=5.5)
+        sep = " \u00b7 "
+        ax.set_yticklabels(
+            [str(d).split(sep)[0] + sep + str(m) + "  R\u0302 " + f"{r:.4f}"
+             for d, m, r in zip(conv_frame["dataset"], conv_frame["model"],
+                                conv_frame["max_rhat"])],
+            fontsize=4.8)
+        for label, colour in zip(ax.get_yticklabels(), conv_frame["deposit_colour"]):
+            label.set_color(colour)
+        changes = [i for i in range(1, len(conv_frame))
+                   if conv_frame["dataset"].iloc[i] != conv_frame["dataset"].iloc[i - 1]]
+        for i in changes:
+            ax.axhline(i - 0.5, color="#DDDDDD", linewidth=0.6)
         ax.invert_yaxis()
         ax.set_xlabel("Minimum bulk ESS (dashed: floor of 400)")
-        sources["Figure5a_convergence"] = conv_frame
+        sources["Figure5a_convergence"] = conv_frame.drop(columns=["deposit_colour"])
     else:
         ax.axis("off")
         ax.text(0.5, 0.5, "No convergence reports", ha="center", va="center",
@@ -1401,7 +1556,15 @@ FIGURE_BUILDERS: dict[str, Callable[..., dict[str, Any]]] = {
 
 def build_figures(store: ArtifactStore, config: dict[str, Any],
                   out_dir: str | Path,
-                  compare: ArtifactStore | None = None) -> dict[str, Any]:
+                  compare: Sequence[ArtifactStore] | ArtifactStore | None = None,
+                  ) -> dict[str, Any]:
+    """Draw the figure set once, for every deposit given.
+
+    ``compare`` was a single optional store, so each deposit got its own set
+    showing itself and at most one other. The paper analyses three, which made
+    every set partial and two of them near-duplicates of each other.
+    """
+    compare = _as_stores(compare)
     style = config.get("style", {}) or {}
     _apply_style(style)
     figures_dir = Path(out_dir) / "figures"

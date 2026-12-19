@@ -688,9 +688,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_design)
 
     p = sub.add_parser("report", parents=[_common], help="generate figures, tables and legends")
-    p.add_argument("--compare", default=None,
-                   help="a second results directory; the results figure shows "
-                        "both deposits side by side")
+    p.add_argument("--compare", action="append", default=None, metavar="DIR",
+                   help="another results directory to draw alongside this one; "
+                        "repeat it once per deposit. Every panel that a deposit "
+                        "has a value for shows it.")
     p.add_argument("--results-dir", required=True)
     p.add_argument("--out-dir", default=None)
     p.set_defaults(func=cmd_report)

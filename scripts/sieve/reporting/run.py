@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from sieve.core.config import load_config
 from sieve.core.io import write_json, write_text
 from sieve.core.run_record import RunRecord, record_environment
-from sieve.reporting.artifacts import ArtifactStore
+from sieve.reporting.artifacts import ArtifactStore, StratumStore
 from sieve.reporting.figures import build_figures
 from sieve.reporting.legends import build_legends
 from sieve.reporting.tables import build_tables
@@ -99,29 +100,48 @@ def _run_report(store: ArtifactStore, figures: dict[str, Any],
     return "\n".join(lines)
 
 
+
+def _open_store(root: Path) -> ArtifactStore:
+    """Pick the reader a results directory needs.
+
+    A deposit published as habitat strata has no ``bayesian/`` tree; its
+    contrast lives in ``analysis/contrast.json``. Choosing by what is on disk
+    keeps the caller from having to say which kind each directory is.
+    """
+    if (root / "analysis" / "contrast.json").exists() and not (
+            root / "bayesian" / "habitat_contrast.parquet").exists():
+        return StratumStore(root)
+    return ArtifactStore(root)
+
+
 def run_reporting(
     results_dir: str | Path,
     out_dir: str | Path | None = None,
     figures_config: str = "figures",
     synthetic: bool | None = None,
-    compare_dir: str | Path | None = None,
+    compare_dir: str | Path | Sequence[str | Path] | None = None,
 ) -> dict[str, Any]:
     """Build the figure set.
 
-    ``compare_dir`` is a second results directory. The results figure puts
-    both deposits side by side, and a one-column version of it would read as
-    a one-deposit study rather than as the comparison this project is.
+    ``compare_dir`` is every other results directory the figures should show.
+    It took a single path, so each deposit's figures showed that deposit and
+    at most one other; the paper analyses three, which made every set partial.
+    A directory holding ``analysis/contrast.json`` instead of ``bayesian/`` is
+    a stratum deposit and is read through :class:`StratumStore`.
     """
     results_dir = Path(results_dir)
     out = Path(out_dir) if out_dir else results_dir
-    store = ArtifactStore(results_dir)
-    compare = ArtifactStore(Path(compare_dir)) if compare_dir else None
+    store = _open_store(results_dir)
+    compare_dirs = ([] if compare_dir is None
+                    else [compare_dir] if isinstance(compare_dir, (str, Path))
+                    else list(compare_dir))
+    compare = [_open_store(Path(d)) for d in compare_dirs]
     config = load_config(figures_config)
 
     is_synthetic = store.is_synthetic() if synthetic is None else synthetic
     record = RunRecord(step="reporting", params={
         "results_dir": str(results_dir),
-        "compare_dir": str(compare_dir) if compare_dir else None,
+        "compare_dirs": [str(d) for d in compare_dirs],
     })
     record.synthetic = is_synthetic
 
