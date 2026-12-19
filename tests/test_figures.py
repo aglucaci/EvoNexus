@@ -7,6 +7,7 @@ number.
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from sieve.core.config import load_config
 from sieve.core.io import write_table
 from sieve.evolution.hostphylo import newick_to_covariance, parse_newick
 from sieve.qc.gates import evaluate_gates
+from sieve.reporting import figures
 from sieve.reporting.artifacts import ArtifactStore
 from sieve.reporting.figures import build_figures
 from sieve.reporting.legends import build_legends
@@ -221,3 +223,42 @@ def test_reporting_marks_synthetic_runs(tmp_path, tables, analysis_frame):
     legends = build_legends(store, config, figures, tmp_path / "out")
     text = Path(legends["Figure1"]["path"]).read_text()
     assert "SYNTHETIC DATA" in text
+
+
+def test_every_glyph_the_figures_use_exists_in_the_figure_font():
+    """No figure may print a character the configured font lacks.
+
+    Matplotlib draws a missing glyph as a hollow box, which looks like a
+    corrupt file rather than a typo. Helvetica, the first choice in
+    ``config/figures.yaml``, has no U+2192 arrow, and one shipped in a panel
+    caption for long enough to reach a rendered figure. This checks the whole
+    module rather than that one character.
+    """
+    import re
+
+    import matplotlib.font_manager as fm
+    from matplotlib.ft2font import FT2Font
+
+
+    family = load_config("figures")["style"]["font_family"]
+    charmap = FT2Font(fm.findfont(fm.FontProperties(family=family))).get_charmap()
+
+    source = Path(figures.__file__).read_text()
+    # Only characters inside string literals can reach a figure; comments and
+    # identifiers cannot. Literal \uXXXX escapes count too.
+    literals = re.findall(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'', source)
+    used: dict[str, int] = {}
+    for lit in literals:
+        try:
+            text = ast.literal_eval(lit)
+        except (ValueError, SyntaxError):
+            text = lit
+        for ch in text:
+            if ord(ch) > 0x7F:
+                used.setdefault(ch, source.index(lit))
+
+    missing = sorted(ch for ch in used if ord(ch) not in charmap)
+    assert not missing, (
+        "characters absent from "
+        f"{family[0]}: {[(c, hex(ord(c))) for c in missing]}"
+    )

@@ -381,7 +381,7 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         ax.axis("off")
     ax.set_title("Quality gates: neither deposit is admissible", fontsize=7)
     _caption(ax, "Seven checks run before any model is fitted. A failing cell carries\n"
-                 "the value it reached and the bound it had to clear -- where a gate\n"
+                 "the value it reached and the bound it had to clear \u2014 where a gate\n"
                  "fails on several counts, the one it misses by most. A near miss can\n"
                  "then be told from a structural gap. One red cell stops the primary\n"
                  "model: panel a was produced only by overriding that stop.")
@@ -465,15 +465,23 @@ def figure1(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
                  "library is missing, not a zero.")
 
     crossing = sum(1 for r in results if r["low"] <= 0 <= r["high"])
+    # "neither" and "both" were hard-coded while the counts above them are not,
+    # so rendering a single deposit produced "1 of 1 deposits ... neither
+    # deposit". The wording follows the count now.
+    n = len(results)
+    every = "neither" if n == 2 else ("the" if n == 1 else "no")
+    subj = "deposit" if n == 1 else "deposits"
     fig.suptitle("Figure 1 \u00b7 The result", fontsize=9, y=0.975)
     _takeaway(fig, (
-        f"{crossing} of {len(results)} deposits give a habitat difference whose "
-        "95% credible interval contains zero, and neither deposit passes the "
+        f"{crossing} of {n} {subj} give a habitat difference whose "
+        f"95% credible interval contains zero, and {every} {'deposit passes' if n <= 2 else 'deposits pass'} the "
         "quality gates that decide whether the comparison is admissible at all. "
-        "Neither holds both arms of the settlement-versus-wild question."))
+        f"{every.capitalize()} {'holds' if n <= 2 else 'hold'} both arms of the "
+        "settlement-versus-wild question."))
     fig.text(0.5, 0.012,
-             "Both deposits are stopped by a critical quality gate; the posteriors "
-             "shown were fitted under --despite-gates and are not released estimates.",
+             f"{'Both deposits are' if n == 2 else 'Every deposit shown is'} stopped "
+             "by a critical quality gate; the posteriors shown were fitted under "
+             "\u2010\u2010despite-gates and are not released estimates.",
              ha="center", fontsize=5.5, style="italic", color="#555555")
     if store.is_synthetic():
         _watermark(fig, style.get("synthetic_watermark", "SYNTHETIC DATA"))
@@ -765,9 +773,11 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
             # Printed as the caption's lead, not as free text at -0.26, where
             # it landed on top of the caption's first line.
             ladder_lead = (
-                f"site alone (M1→M2): "
+                # U+2192 is not in the figure font and printed as a missing
+                # glyph box; "to" says the same thing in every font.
+                f"site alone (M1 to M2): "
                 f"{gains.get('M2', 0) - gains.get('M1', 0):+.1f} ELPD   ·   "
-                f"habitat (M2→M3): {gains['M3'] - gains['M2']:+.1f} ELPD")
+                f"habitat (M2 to M3): {gains['M3'] - gains['M2']:+.1f} ELPD")
         sources["Figure3d_ladder"] = comparison
     else:
         ax.axis("off")
@@ -787,7 +797,8 @@ def figure3(store: ArtifactStore, style: dict[str, Any], out_dir: Path,
         "once geography is already accounted for."))
     fig.suptitle("Figure 3 \u00b7 How the estimate is built",
                  fontsize=9, y=0.98)
-    fig.text(0.5, 0.022,
+    # At y=0.022 this printed across the last line of panel c's caption.
+    fig.text(0.5, 0.008,
              "Observational association standardized to a common sampling distribution; "
              "not a causal effect of urbanization.",
              ha="center", fontsize=5.5, style="italic", color="#555555")
