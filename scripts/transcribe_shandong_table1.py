@@ -10,6 +10,8 @@ Source: China CDC Weekly 6(36):911-917, Table 1, page 913.
 DOI 10.46234/ccdcw2024.193. Licence CC BY-NC.
 sha256 of the PDF transcribed: 7f051395f54610c83e0f06e4220c0693d128e4946292a4d1a5e5ef509f5e20bd
 """
+from pathlib import Path
+
 import pandas as pd
 
 HABITATS = ["Rural residential areas", "Urban residential areas",
@@ -82,9 +84,17 @@ hosts = pd.DataFrame(
 tot = hosts.groupby("habitat_published").n_captured.sum().to_dict()
 assert [tot[h] for h in HABITATS] == [2047, 1014, 1028, 56], tot
 
-out = "results/shandong_vector_surveillance/processed"
-frame.to_parquet(f"{out}/shandong_table1_detections.parquet", index=False)
-hosts.to_parquet(f"{out}/shandong_table1_hosts.parquet", index=False)
-frame.to_csv(f"{out}/shandong_table1_detections.csv", index=False)
-print(frame.to_string(index=False))
-print("\nevery published total reproduced from the transcribed cells")
+# Everything above is arithmetic on constants, so importing this module is
+# the check and nothing else. The writes are deliberately under __main__:
+# tests/test_screening.py imports the module to run the assertions, and an
+# import that writes files needs `results/` to already exist -- which it does
+# not in a fresh checkout, because `results/` is not tracked. That made the
+# test pass locally and fail on CI.
+if __name__ == "__main__":
+    out = Path("results/shandong_vector_surveillance/processed")
+    out.mkdir(parents=True, exist_ok=True)
+    frame.to_parquet(out / "shandong_table1_detections.parquet", index=False)
+    hosts.to_parquet(out / "shandong_table1_hosts.parquet", index=False)
+    frame.to_csv(out / "shandong_table1_detections.csv", index=False)
+    print(frame.to_string(index=False))
+    print("\nevery published total reproduced from the transcribed cells")
